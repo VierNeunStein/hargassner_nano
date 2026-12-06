@@ -31,8 +31,8 @@ jobs:
     name: Tests with Home Assistant
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           # The Home Assistant version pinned by requirements_test.txt needs Python 3.14.
           python-version: "3.14"
