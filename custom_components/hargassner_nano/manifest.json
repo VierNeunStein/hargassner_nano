@@ -1,13 +1,15 @@
 {
   "domain": "hargassner_nano",
   "name": "Hargassner Nano",
+  "categories": ["climate.thermostats_heating"],
   "codeowners": ["@VierNeunStein"],
   "config_flow": true,
+  "connectivity": ["network"],
   "dependencies": [],
   "documentation": "https://github.com/VierNeunStein/hargassner_nano",
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/VierNeunStein/hargassner_nano/issues",
   "requirements": [],
-  "version": "2.0.0"
+  "version": "2.0.1"
 }

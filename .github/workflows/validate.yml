@@ -41,5 +41,3 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # The icon ships with the integration (custom_components/hargassner_nano/brand).
-          ignore: brands

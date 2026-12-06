@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.1 (2026-12-06)
+
+### Changed
+
+- Manifest: `categories` and `connectivity` for the Marketplace filters.
+- CI: the HACS check runs without ignored checks (the icon already ships in `brand/`).
+
 ## 2.0.0 (2026-11-16)
 
 The integration now works with other firmware versions than the author's and is ready
