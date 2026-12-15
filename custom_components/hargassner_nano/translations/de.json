@@ -209,7 +209,23 @@
   "issues": {
     "layout_mismatch": {
       "title": "Die Heizung {name} sendet ein anderes Datenformat",
-      "description": "Die Heizung sendet jetzt {received} Werte pro Zeile, das eingestellte Format hat {expected}. Das passiert meist nach einem Firmware-Update. Bis das Format korrigiert ist, sind die Entitäten nicht verfügbar, statt falsche Werte anzuzeigen.\n\nÖffne die Integration, wähle im Menü des Eintrags „Neu konfigurieren“ und bestätige die Adresse; das Format wird dann neu erkannt."
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Neu erkanntes Format verwenden?",
+            "description": "Die Heizung sendet jetzt {count} Werte pro Zeile. Das passiert meist nach einem Firmware-Update. Die Werte passen zum eingebauten Format **{layout}**.\n\nSoeben von der Heizung gelesene Werte:\n\n{preview}\n\nVergleiche sie mit dem Display der Heizung. Sind sie plausibel, bestätige: Die Integration verwendet dann dieses Format und wird neu geladen. Sind sie offensichtlich falsch, schließe diesen Dialog und wähle stattdessen im Menü des Eintrags „Neu konfigurieren“."
+          }
+        },
+        "abort": {
+          "cannot_connect": "Die Heizung ist gerade nicht erreichbar. Prüfe, ob sie eingeschaltet und im Netzwerk erreichbar ist, und öffne diese Reparatur danach erneut.",
+          "no_layout": "Kein eingebautes Format passt eindeutig zu den {count} Werten, die die Heizung jetzt sendet. Öffne die Integration und wähle im Menü des Eintrags „Neu konfigurieren“: Dort kannst du ein Format auswählen oder die Beschreibung der Heizung (DAQPRJ) einfügen.",
+          "entry_removed": "Diese Heizung ist nicht mehr eingerichtet."
+        }
+      }
+    },
+    "public_address": {
+      "title": "Die Heizung {name} wird über das Internet erreicht",
+      "description": "Die Integration verbindet sich mit {host}, einer öffentlichen Internetadresse. Port 23 der Heizung hat kein Passwort und keine Verschlüsselung, daher kann jeder im Internet, der ihn findet, die Werte der Heizung lesen. Entferne die Portweiterleitung für Port 23 aus deinem Router und erreiche die Heizung stattdessen über ihre lokale Adresse oder, wenn Home Assistant woanders läuft, über ein VPN. Öffne danach die Integration, wähle im Menü des Eintrags „Neu konfigurieren“ und gib die neue Adresse ein."
     }
   }
 }

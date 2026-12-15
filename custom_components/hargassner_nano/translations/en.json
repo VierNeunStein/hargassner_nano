@@ -209,7 +209,23 @@
   "issues": {
     "layout_mismatch": {
       "title": "The boiler {name} sends a different data format",
-      "description": "The boiler now sends {received} values per line, but the configured layout has {expected}. This usually happens after a firmware update. Until the layout is corrected, the entities are unavailable rather than showing wrong values.\n\nOpen the integration, choose Reconfigure from the menu of the entry and confirm the address; the layout is then detected again."
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Use the newly detected layout?",
+            "description": "The boiler now sends {count} values per line. This usually happens after a firmware update. The values fit the built-in layout **{layout}**.\n\nValues read from the boiler just now:\n\n{preview}\n\nCompare them with the display of the boiler. If they are plausible, submit: the integration then uses this layout and reloads. If they are clearly wrong, close this dialog and choose Reconfigure from the menu of the entry instead."
+          }
+        },
+        "abort": {
+          "cannot_connect": "The boiler cannot be reached right now. Check that it is switched on and reachable in your network, then open this repair again.",
+          "no_layout": "No single built-in layout fits the {count} values the boiler now sends. Open the integration and choose Reconfigure from the menu of the entry: there you can select a layout or paste the boiler's own description (DAQPRJ).",
+          "entry_removed": "This boiler is no longer set up."
+        }
+      }
+    },
+    "public_address": {
+      "title": "The boiler {name} is reached through the internet",
+      "description": "The integration connects to {host}, which is a public internet address. Port 23 of the boiler has no password and no encryption, so anyone on the internet who finds it can read the boiler's values. Remove the port forwarding for port 23 from your router and reach the boiler through its local address instead, or through a VPN if Home Assistant runs somewhere else. Then open the integration, choose Reconfigure from the menu of the entry and enter the new address."
     }
   }
 }

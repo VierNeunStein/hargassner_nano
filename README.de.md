@@ -15,7 +15,8 @@ Hardware sind nicht nötig.
   [Meine Firmware ist nicht dabei](#meine-firmware-ist-nicht-dabei)).
 - Sendet die Heizung ein unerwartetes Format (zum Beispiel nach einem Firmware-Update),
   werden die Entitäten „nicht verfügbar“ und es erscheint ein Reparaturhinweis. Falsche
-  Werte werden nie angezeigt.
+  Werte werden nie angezeigt. Der Hinweis erkennt das neue Format und zeigt dir vor dem
+  Umstellen ein paar Werte.
 - Entitätsnamen und Betriebszustände gibt es auf Deutsch und Englisch.
 - Die Integration hört nur zu. Sie sendet nichts an die Heizung und kann keine
   Einstellung verändern.
@@ -60,7 +61,8 @@ benannt wie in der Heizung, zum Beispiel `Tplat` oder `ES Run`.
 - Port 23 der Heizung hat weder Passwort noch Verschlüsselung. Wer ihn erreicht, kann
   die Werte der Heizung mitlesen. **Gib Port 23 niemals ins Internet frei** (keine
   Portweiterleitung). Lass die Heizung im lokalen Netz, am besten in einem eigenen
-  Netz (VLAN) für solche Geräte.
+  Netz (VLAN) für solche Geräte. Ist die eingerichtete Adresse eine öffentliche
+  Internetadresse, warnt dich ein Reparaturhinweis.
 - Die Integration braucht weder Internetzugang noch ein Konto. Sie liest nur von der
   Heizung und sendet nie etwas an sie.
 - Diagnosedateien enthalten die letzte Datenzeile und die entschlüsselten Werte, aber
@@ -90,8 +92,9 @@ deiner Home-Assistant-Konfiguration kopieren und Home Assistant neu starten.
 Haben mehrere eingebaute Formate die Länge der Datenzeile deiner Heizung, wirst du
 gefragt. Wähle das Format deiner Firmware-Version und prüfe die Werte.
 
-Um später die Adresse zu ändern oder nach einem Firmware-Update das Format neu erkennen
-zu lassen, im Menü des Eintrags *Neu konfigurieren* wählen.
+Um später die Adresse zu ändern, im Menü des Eintrags *Neu konfigurieren* wählen. Nach
+einem Firmware-Update erkennt der Reparaturhinweis das Format neu (siehe
+[Fehlersuche](#fehlersuche)).
 
 ## Unterstützte Heizungen und Firmware
 
@@ -164,8 +167,15 @@ Ein geänderter Heizwert wirkt nur auf Pellets, die danach verbrannt werden.
 - **Werte sind falsch:** Das gewählte Format gehört nicht zu deiner Firmware. *Neu
   konfigurieren* wählen und ein anderes Format nehmen oder die Beschreibung der Heizung
   verwenden.
-- **Entitäten nach einem Firmware-Update nicht verfügbar, mit Reparaturhinweis:** *Neu
-  konfigurieren* wählen, das Format wird neu erkannt.
+- **Entitäten nach einem Firmware-Update nicht verfügbar, mit Reparaturhinweis:** den
+  Hinweis unter *Einstellungen → System → Reparaturen* öffnen und bestätigen. Das
+  Format wird neu erkannt, vorher siehst du ein paar Werte. Passt kein eingebautes
+  Format, sagt der Hinweis das: Dann *Neu konfigurieren* wählen und ein Format auswählen
+  oder die Beschreibung der Heizung verwenden.
+- **Reparaturhinweis „wird über das Internet erreicht“:** Die Adresse der Heizung ist
+  öffentlich, Port 23 ist also aus dem Internet erreichbar. Die Portweiterleitung im
+  Router entfernen, die lokale Adresse oder ein VPN verwenden, dann *Neu konfigurieren*
+  wählen.
 - **Ein Problem melden:** Auf der Geräteseite *Diagnose herunterladen* wählen und die
   Datei an das Issue hängen. Sie enthält die letzte Datenzeile und die entschlüsselten
   Werte, aber nicht die Adresse deiner Heizung.

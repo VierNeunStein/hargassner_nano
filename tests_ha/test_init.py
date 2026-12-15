@@ -6,14 +6,14 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.hargassner_nano.client import CannotConnect
 from custom_components.hargassner_nano.const import CONF_CUSTOM_DAQPRJ, CONF_LAYOUT, DOMAIN, LAYOUT_CUSTOM
-from custom_components.hargassner_nano.coordinator import layout_issue_id
+from custom_components.hargassner_nano.coordinator import address_issue_id, layout_issue_id
 from custom_components.hargassner_nano.diagnostics import async_get_config_entry_diagnostics
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SCAN_INTERVAL, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 
-from .conftest import HOST, NANO2_VALUES, PORT, FakeBoiler, setup_entry
+from .conftest import HOST, NANO2_VALUES, PORT, TITLE, FakeBoiler, setup_entry
 
 
 def _entity_id(entity_registry: er.EntityRegistry, entry: MockConfigEntry, platform: str, key: str) -> str | None:
@@ -164,6 +164,44 @@ async def test_unload_removes_repair_issue(
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert issue_registry.async_get_issue(DOMAIN, layout_issue_id(entry.entry_id)) is None
+
+
+async def test_public_address_raises_warning(
+    hass: HomeAssistant, boiler: FakeBoiler, issue_registry: ir.IssueRegistry
+) -> None:
+    """A boiler reached through a public address works, but the repairs warn about it."""
+    public = "8.8.8.8"  # never contacted: the reader is replaced by the fake boiler
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=TITLE,
+        unique_id=f"{public}:{PORT}",
+        data={CONF_HOST: public, CONF_PORT: PORT, CONF_LAYOUT: "nano2_124"},
+    )
+    await setup_entry(hass, entry)
+    assert entry.state is ConfigEntryState.LOADED
+    issue_id = address_issue_id(entry.entry_id)
+    issue = issue_registry.async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert issue.severity is ir.IssueSeverity.WARNING
+    assert not issue.is_fixable
+    assert issue.translation_key == "public_address"
+    assert issue.translation_placeholders == {"name": TITLE, "host": public}
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_local_address_clears_warning(
+    hass: HomeAssistant, boiler: FakeBoiler, entry: MockConfigEntry, issue_registry: ir.IssueRegistry
+) -> None:
+    """After moving the boiler to a local address the warning disappears."""
+    issue_id = address_issue_id(entry.entry_id)
+    ir.async_create_issue(
+        hass, DOMAIN, issue_id, is_fixable=False, severity=ir.IssueSeverity.WARNING, translation_key="public_address"
+    )
+    await setup_entry(hass, entry)
+    assert entry.state is ConfigEntryState.LOADED
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
 
 
 async def test_connection_loss_makes_entities_unavailable(

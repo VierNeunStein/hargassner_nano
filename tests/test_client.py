@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import socket
 import unittest
+from unittest.mock import patch
 
 from custom_components.hargassner_nano.client import (
     CannotConnect,
     NoTelegram,
     UnexpectedLength,
+    async_is_public_address,
     async_read_telegram,
     split_telegram,
 )
@@ -126,6 +129,43 @@ class ReadTest(unittest.IsolatedAsyncioTestCase):
             port = boiler.port
         with self.assertRaises(CannotConnect):
             await async_read_telegram("127.0.0.1", port, timeout=5)
+
+
+class PublicAddressTest(unittest.IsolatedAsyncioTestCase):
+    async def test_addresses(self) -> None:
+        cases = {
+            "192.168.3.42": False,
+            "10.1.2.3": False,
+            "172.16.0.9": False,
+            "127.0.0.1": False,
+            "100.64.1.2": False,  # carrier-grade NAT and VPNs such as Tailscale
+            "192.0.2.10": False,  # documentation range
+            "8.8.8.8": True,
+            "93.184.215.14": True,
+            "2001:db8::1": False,  # IPv6 is not judged
+            "fe80::1": False,
+        }
+        for host, public in cases.items():
+            with self.subTest(host=host):
+                self.assertIs(await async_is_public_address(host), public)
+
+    async def test_names_are_resolved(self) -> None:
+        answers = {"kessel.fritz.box": "192.168.3.42", "home.example.org": "93.184.215.14"}
+
+        async def getaddrinfo(host: str, port: object, **kwargs: object) -> list[tuple]:
+            self.assertEqual(kwargs.get("family"), socket.AF_INET)
+            if host not in answers:
+                raise socket.gaierror(socket.EAI_NONAME, "unknown name")
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (answers[host], 0))]
+
+        with patch.object(asyncio.get_running_loop(), "getaddrinfo", getaddrinfo):
+            self.assertFalse(await async_is_public_address("kessel.fritz.box"))
+            self.assertTrue(await async_is_public_address("home.example.org"))
+            self.assertFalse(await async_is_public_address("unknown.invalid"))
+
+    async def test_invalid_name(self) -> None:
+        # Rejected by the IDNA codec before any lookup.
+        self.assertFalse(await async_is_public_address("a" * 64 + ".invalid"))
 
 
 if __name__ == "__main__":

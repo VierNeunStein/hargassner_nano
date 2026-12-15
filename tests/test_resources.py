@@ -88,12 +88,36 @@ class TranslationTest(unittest.TestCase):
         for option in ("scan_interval", "pellet_energy", "raw_channels"):
             self.assertIn(f"options.step.init.data.{option}", self.en)
 
+    def _issue(self, key: str) -> dict[str, str]:
+        prefix = f"issues.{key}."
+        return {name.removeprefix(prefix): text for name, text in self.en.items() if name.startswith(prefix)}
+
     def test_issue_texts_exist(self) -> None:
-        source = (COMPONENT_DIR / "coordinator.py").read_text(encoding="utf-8")
-        (key,) = set(re.findall(r'translation_key="(\w+)"', source))
-        self.assertIn(f"issues.{key}.title", self.en)
-        placeholders = set(PLACEHOLDER.findall(self.en[f"issues.{key}.title"] + self.en[f"issues.{key}.description"]))
-        self.assertEqual(placeholders, {"name", "expected", "received"})
+        keys: set[str] = set()
+        for module in ("__init__.py", "coordinator.py"):
+            source = (COMPONENT_DIR / module).read_text(encoding="utf-8")
+            keys |= set(re.findall(r'translation_key="(\w+)"', source))
+        self.assertEqual(keys, {"layout_mismatch", "public_address"})
+        self.assertEqual({name.split(".")[1] for name in self.en if name.startswith("issues.")}, keys)
+
+        # hassfest: an issue has either a description or a fix flow, not both.
+        warning = self._issue("public_address")
+        self.assertEqual(set(warning), {"title", "description"})
+        self.assertEqual(set(PLACEHOLDER.findall(warning["title"] + warning["description"])), {"name", "host"})
+
+    def test_repair_flow_texts_exist(self) -> None:
+        source = (COMPONENT_DIR / "repairs.py").read_text(encoding="utf-8")
+        steps = set(re.findall(r'step_id="(\w+)"', source))
+        reasons = set(re.findall(r'reason="(\w+)"', source))
+        expected = {"title"}
+        expected |= {f"fix_flow.step.{step}.{part}" for step in steps for part in ("title", "description")}
+        expected |= {f"fix_flow.abort.{reason}" for reason in reasons}
+        texts = self._issue("layout_mismatch")
+        self.assertEqual(set(texts), expected)
+        self.assertEqual(set(PLACEHOLDER.findall(texts["title"])), {"name"})
+        confirm = texts["fix_flow.step.confirm.description"]
+        self.assertEqual(set(PLACEHOLDER.findall(confirm)), {"count", "layout", "preview"})
+        self.assertEqual(set(PLACEHOLDER.findall(texts["fix_flow.abort.no_layout"])), {"count"})
 
 
 class IconTest(unittest.TestCase):

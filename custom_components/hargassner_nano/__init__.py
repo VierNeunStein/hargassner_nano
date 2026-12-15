@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 
-from .client import HargassnerError, async_read_telegram
+from .client import HargassnerError, async_is_public_address, async_read_telegram
 from .const import (
     CONF_CUSTOM_DAQPRJ,
     CONF_DIGITAL_WORDS,
@@ -23,7 +23,7 @@ from .const import (
     LAYOUT_AUTO,
     LAYOUT_CUSTOM,
 )
-from .coordinator import HargassnerConfigEntry, HargassnerCoordinator, layout_issue_id
+from .coordinator import HargassnerConfigEntry, HargassnerCoordinator, address_issue_id, layout_issue_id
 from .layout import Layout, LayoutError, builtin_layouts, detect_layout, parse_daqprj
 from .model import entity_keys
 
@@ -36,6 +36,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HargassnerConfigEntry) -
     """Set up a boiler."""
     host: str = entry.data[CONF_HOST]
     port: int = entry.data.get(CONF_PORT, DEFAULT_PORT)
+    await _async_check_address(hass, entry, host)
     layout = await _async_get_layout(hass, entry, host, port)
     # Entries created by version 1.x keep the interval in their data.
     scan_interval: int = entry.options.get(
@@ -56,7 +57,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: HargassnerConfigEntry) -
 async def async_unload_entry(hass: HomeAssistant, entry: HargassnerConfigEntry) -> bool:
     """Unload a boiler."""
     ir.async_delete_issue(hass, DOMAIN, layout_issue_id(entry.entry_id))
+    ir.async_delete_issue(hass, DOMAIN, address_issue_id(entry.entry_id))
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def _async_check_address(hass: HomeAssistant, entry: HargassnerConfigEntry, host: str) -> None:
+    """Warn in the repairs if the boiler is reached through a public address.
+
+    Its port 23 then is open to the internet, without a password. The entry still works.
+    """
+    issue_id = address_issue_id(entry.entry_id)
+    if not await async_is_public_address(host):
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        is_persistent=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="public_address",
+        translation_placeholders={"name": entry.title, "host": host},
+    )
 
 
 async def _async_get_layout(hass: HomeAssistant, entry: HargassnerConfigEntry, host: str, port: int) -> Layout:

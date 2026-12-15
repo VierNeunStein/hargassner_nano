@@ -27,6 +27,11 @@ def layout_issue_id(entry_id: str) -> str:
     return f"layout_mismatch_{entry_id}"
 
 
+def address_issue_id(entry_id: str) -> str:
+    """Return the id of the repair issue raised for a boiler reached through the internet."""
+    return f"public_address_{entry_id}"
+
+
 class HargassnerCoordinator(DataUpdateCoordinator[Telegram]):
     """Reads one telegram per update interval.
 
@@ -70,10 +75,12 @@ class HargassnerCoordinator(DataUpdateCoordinator[Telegram]):
                 self.hass,
                 DOMAIN,
                 issue_id,
-                is_fixable=False,
+                # The fix flow in repairs.py detects the layout again.
+                is_fixable=True,
                 is_persistent=False,
                 severity=ir.IssueSeverity.ERROR,
                 translation_key="layout_mismatch",
+                data={"entry_id": self.config_entry.entry_id},
                 translation_placeholders={
                     "name": self.config_entry.title,
                     "expected": str(err.expected),

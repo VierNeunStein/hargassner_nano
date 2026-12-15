@@ -74,6 +74,7 @@ def boiler() -> Generator[FakeBoiler]:
         patch(f"{PACKAGE}.async_read_telegram", fake.read),
         patch(f"{PACKAGE}.config_flow.async_read_telegram", fake.read),
         patch(f"{PACKAGE}.coordinator.async_read_telegram", fake.read),
+        patch(f"{PACKAGE}.repairs.async_read_telegram", fake.read),
     ):
         yield fake
 

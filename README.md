@@ -13,7 +13,8 @@ provides on its network port. No cloud, no account and no extra hardware are nee
   the boiler writes itself (see [My firmware is not listed](#my-firmware-is-not-listed)).
 - If the boiler ever sends a format the integration does not expect (for example after
   a firmware update), the entities become unavailable and a repair notice appears. Wrong
-  values are never shown.
+  values are never shown. The notice detects the new layout and shows you a few values
+  before it switches over.
 - Entity names and boiler states are available in English and German.
 - The integration only listens. It never sends anything to the boiler and cannot
   change any setting.
@@ -57,6 +58,7 @@ entity, named as the boiler names it, for example `Tplat` or `ES Run`.
 - The boiler's port 23 has no password and no encryption. Anyone who can reach it can
   read the boiler's values. **Never forward port 23 to the internet.** Keep the boiler
   in your local network, ideally in a separate network (VLAN) for devices like this.
+  If the address you set up is a public internet address, a repair notice warns you.
 - The integration needs no internet access and no account. It only reads from the
   boiler and never sends anything to it.
 - Diagnostics files contain the last data line and the decoded values, but not the
@@ -83,8 +85,9 @@ folder of your Home Assistant configuration and restart Home Assistant.
 If several built-in layouts have the length of your boiler's data line, you are asked
 to choose. Pick the one for your firmware version and check the values.
 
-To change the address later, or to detect the layout again after a firmware update,
-open the entry's menu and choose *Reconfigure*.
+To change the address later, open the entry's menu and choose *Reconfigure*. After a
+firmware update, the repair notice detects the layout again (see
+[Troubleshooting](#troubleshooting)).
 
 ## Supported boilers and firmware
 
@@ -155,8 +158,13 @@ Changing the energy content only affects pellets burnt from then on.
   touch control and that port 23 is not blocked between Home Assistant and the boiler.
 - **Values are wrong:** the selected layout does not belong to your firmware. Choose
   *Reconfigure* and select another layout or use the boiler's own description.
-- **Entities unavailable with a repair notice after a firmware update:** choose
-  *Reconfigure*; the layout is detected again.
+- **Entities unavailable with a repair notice after a firmware update:** open the
+  notice under *Settings → System → Repairs* and confirm it. The layout is detected
+  again; you see a few values first. If no built-in layout fits, the notice says so:
+  then choose *Reconfigure* and select a layout or use the boiler's own description.
+- **Repair notice "reached through the internet":** the address of the boiler is a
+  public one, so its port 23 is open to the internet. Remove the port forwarding from
+  your router, use the local address or a VPN, then choose *Reconfigure*.
 - **Reporting a problem:** open the device page, choose *Download diagnostics* and
   attach the file to your issue. It contains the last data line and the decoded
   values, but not the address of your boiler.

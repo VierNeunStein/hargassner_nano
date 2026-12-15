@@ -1,11 +1,21 @@
 # Changelog
 
-## Unreleased
+## 2.1.0 (2026-12-15)
+
+### Added
+
+- The repair notice after a firmware update fixes the entry itself: it reads the boiler,
+  detects the new layout and shows a few decoded values. After confirming, the entry
+  uses that layout and reloads. If no single built-in layout fits, the notice points to
+  *Reconfigure*, as before.
+- Repair notice when the boiler is reached through a public IPv4 address. Its port 23
+  is then open to the internet, without a password. The entry keeps working.
 
 ### Changed
 
 - README: installing through the HACS search comes first; the integration is in the
   HACS default list, so no custom repository is needed.
+- Manifest: `repairs` is a dependency, for the fix flow.
 
 ## 2.0.1 (2026-12-06)
 

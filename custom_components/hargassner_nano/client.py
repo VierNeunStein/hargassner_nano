@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import ipaddress
+import socket
 
 TELEGRAM_PREFIX = "pm"
 DEFAULT_TIMEOUT = 10.0
@@ -42,6 +44,25 @@ def split_telegram(line: str) -> tuple[str, ...] | None:
     if len(parts) < 2 or parts[0] != TELEGRAM_PREFIX:
         return None
     return tuple(parts[1:])
+
+
+async def async_is_public_address(host: str) -> bool:
+    """Return True if ``host`` is, or resolves to, a public IPv4 address.
+
+    A boiler reached at such an address has its port 23 open to the internet. IPv6 is
+    left out: global IPv6 addresses are normal inside home networks and say nothing
+    about the router's firewall. A name that cannot be resolved counts as not public;
+    the connection then fails anyway.
+    """
+    try:
+        return ipaddress.IPv4Address(host).is_global
+    except ValueError:
+        pass
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(host, None, family=socket.AF_INET, type=socket.SOCK_STREAM)
+    except (OSError, ValueError):  # ValueError: a name the IDNA codec rejects
+        return False
+    return any(ipaddress.IPv4Address(info[4][0]).is_global for info in infos)
 
 
 async def async_read_telegram(
