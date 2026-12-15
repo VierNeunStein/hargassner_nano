@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- README: installing through the HACS search comes first; the integration is in the
+  HACS default list, so no custom repository is needed.
+
 ## 2.0.1 (2026-12-06)
 
 ### Changed

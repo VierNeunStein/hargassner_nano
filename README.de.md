@@ -70,10 +70,9 @@ benannt wie in der Heizung, zum Beispiel `Tplat` oder `ES Run`.
 
 ### HACS
 
-1. In HACS das Menü (drei Punkte) öffnen und *Benutzerdefinierte Repositories* wählen.
-2. `https://github.com/VierNeunStein/hargassner_nano` mit dem Typ *Integration*
-   hinzufügen.
-3. Nach *Hargassner Nano* suchen, herunterladen und Home Assistant neu starten.
+Hargassner Nano ist in der HACS-Standardliste: in HACS nach *Hargassner Nano* suchen,
+herunterladen und Home Assistant neu starten. Ein benutzerdefiniertes Repository ist
+nicht nötig.
 
 ### Von Hand
 

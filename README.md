@@ -64,10 +64,8 @@ entity, named as the boiler names it, for example `Tplat` or `ES Run`.
 
 ### HACS
 
-1. In HACS open the menu (three dots) and choose *Custom repositories*.
-2. Add `https://github.com/VierNeunStein/hargassner_nano` with the type
-   *Integration*.
-3. Search for *Hargassner Nano*, download it and restart Home Assistant.
+Hargassner Nano is in the HACS default list: in HACS search for *Hargassner Nano*,
+download it and restart Home Assistant. No custom repository is needed.
 
 ### Manually
 
