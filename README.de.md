@@ -7,6 +7,11 @@ Hardware sind nicht nötig.
 
 [English version](README.md)
 
+![Die Anlagenkarte: Pellets wandern zum Kessel, das Feuer brennt, Wasser fließt zum Puffer und zu den Heizkreisen](docs/images/system-de.webp)
+
+Die Integration bringt ein eigenes animiertes Dashboard mit, siehe
+[Dashboard](#dashboard). Alle Bilder zeigen erfundene Werte.
+
 - Einrichtung in der Oberfläche. Die Integration erkennt das Datenformat deiner
   Firmware und zeigt dir einige entschlüsselte Werte zum Vergleich mit dem Display der
   Heizung, bevor etwas angelegt wird.
@@ -95,6 +100,60 @@ gefragt. Wähle das Format deiner Firmware-Version und prüfe die Werte.
 Um später die Adresse zu ändern, im Menü des Eintrags *Neu konfigurieren* wählen. Nach
 einem Firmware-Update erkennt der Reparaturhinweis das Format neu (siehe
 [Fehlersuche](#fehlersuche)).
+
+## Dashboard
+
+Die Integration enthält ihre Dashboard-Karten und lädt sie selbst. Du musst nichts
+zusätzlich installieren und keine Ressource eintragen.
+
+![Das Dashboard mit Heizungsanlage, Kessel, Puffer und Warmwasser, Heizkreisen und Pellets](docs/images/dashboard-de.webp)
+
+*Einstellungen → Dashboards → Dashboard hinzufügen → Hargassner Heizung* legt das ganze
+Dashboard an. Steht es in deiner Version von Home Assistant dort nicht, lege ein leeres
+Dashboard an, öffne es, wähle *Bearbeiten → drei Punkte → Raw-Konfigurationseditor* und
+ersetze den Inhalt durch:
+
+```yaml
+strategy:
+  type: custom:hargassner-dashboard
+  # silo_capacity: 6000  # optional, in kg, siehe unten
+```
+
+Das Dashboard entsteht bei jedem Öffnen aus den Entitäten deiner Heizung. Teile ohne
+Entitäten fehlen, und Entitäten, die du später aktivierst, erscheinen von selbst.
+Ausgeblendete Entitäten bleiben ausgeblendet. Eine zweite Seite listet alle Entitäten.
+
+Die Karten stehen auch in der Kartenauswahl jedes anderen Dashboards:
+
+| Karte | Zeigt |
+|---|---|
+| `custom:hargassner-system-card` | Die ganze Anlage: Pellets, Kessel, Puffer, Warmwasser und bis zu vier Heizkreise |
+| `custom:hargassner-boiler-card` | Feuer, Leistung, Betriebsphase, Kesseltemperatur mit Sollwert, Abgas und mehr |
+| `custom:hargassner-storage-card` | Temperaturschichten im Puffer, Warmwasser und ihre Pumpen |
+| `custom:hargassner-circuits-card` | Vorlauf-, Soll- und Raumtemperatur und die Pumpe jedes Heizkreises |
+| `custom:hargassner-pellets-card` | Vorrat, Verbrauch der letzten sieben Tage und wie lange der Vorrat reicht |
+
+Alle Optionen lassen sich im visuellen Editor einstellen:
+
+| Option | Bedeutung |
+|---|---|
+| `device_id` | Die angezeigte Heizung. Ohne Angabe ist es die erste. |
+| `silo_capacity` | Fassungsvermögen des Silos in kg, für die Füllhöhe in der Zeichnung (Anlagen- und Pelletkarte, Dashboard). Ohne Angabe gilt der höchste Stand der letzten 12 Monate als voll. |
+
+![Die Heizungsanlage ausgeschaltet, beim Zünden, mit einer Störung und ohne Verbindung](docs/images/states-de.webp)
+
+- Die Animationen folgen den Werten: Das Feuer richtet sich nach Betriebszustand und
+  Leistung, Wasser bewegt sich nur dort, wo eine Pumpe läuft, und die Farben zeigen die
+  Temperaturen. Die Förderschnecke meldet die Heizung nicht, deshalb wandern die Pellets,
+  solange sie zündet oder brennt.
+- Ein fehlender Wert wird als unbekannt angezeigt, nie als „aus“ oder „keine Störung“.
+- *Reicht noch etwa* teilt den Vorrat durch den Durchschnittsverbrauch der letzten vollen
+  Tage. Beides kommt aus der Statistik von Home Assistant, die mit der Einrichtung beginnt.
+- Die Karten gibt es auf Deutsch und Englisch. Sie folgen dem hellen oder dunklen Design
+  und stehen still, wenn dein Gerät Bewegungen reduzieren soll. Ein Tipp auf einen Wert
+  öffnet seine Details.
+- Die Karten zeigen nur an. Wie die Integration können sie an der Heizung nichts
+  verändern.
 
 ## Unterstützte Heizungen und Firmware
 

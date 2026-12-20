@@ -5,7 +5,7 @@
   "codeowners": ["@VierNeunStein"],
   "config_flow": true,
   "connectivity": ["network"],
-  "dependencies": ["repairs"],
+  "dependencies": ["frontend", "http", "repairs"],
   "documentation": "https://github.com/VierNeunStein/hargassner_nano",
   "integration_type": "device",
   "iot_class": "local_polling",

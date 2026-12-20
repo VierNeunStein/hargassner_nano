@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width">
+    <title>Hargassner Nano cards</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/fonts.css">
+    <style>
+      :root {
+        --primary-text-color: #141414; --secondary-text-color: #5e5e5e; --card-background-color: #fff;
+        --primary-background-color: #fafafa; --primary-color: #009ac7; --divider-color: #e0e0e0;
+      }
+      :root.dark {
+        --primary-text-color: #e1e1e1; --secondary-text-color: #9b9b9b; --card-background-color: #1c1c1c;
+        --primary-background-color: #111; --divider-color: #333;
+      }
+      body {
+        margin: 0; padding: 16px; font: 14px/20px Roboto, sans-serif;
+        color: var(--primary-text-color); background: var(--primary-background-color);
+      }
+      nav { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+      main { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+    </style>
+  </head>
+  <body>
+    <nav></nav>
+    <main></main>
+    <script type="module" src="page.js"></script>
+  </body>
+</html>

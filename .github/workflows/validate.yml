@@ -41,6 +41,18 @@ jobs:
       - run: pip install -r requirements_test.txt
       - run: python -m pytest tests_ha -v
 
+  tests-frontend:
+    name: Tests of the dashboard cards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      # Text widths are measured, so the font of Home Assistant is needed.
+      - run: sudo apt-get update && sudo apt-get install -y fonts-roboto
+      - run: python -m unittest tests_frontend.test_cards -v
+
   hassfest:
     name: Hassfest
     runs-on: ubuntu-latest

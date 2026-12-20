@@ -10,6 +10,7 @@ from custom_components.hargassner_nano.model import BINARY_SENSORS, BOILER_STATE
 
 from . import COMPONENT_DIR, ROOT
 
+FRONTEND_FILE = "frontend/hargassner-nano.js"
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 # hassfest rejects translation strings that look like HTML.
 HTML = re.compile(r"<[a-z].*?>", re.IGNORECASE)
@@ -146,6 +147,46 @@ class ManifestTest(unittest.TestCase):
     def test_changelog_mentions_the_version(self) -> None:
         version = load("manifest.json")["version"]
         self.assertIn(f"## {version}", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+
+
+class DashboardTest(unittest.TestCase):
+    """The cards themselves are tested in a browser, see tests_frontend."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.source = (COMPONENT_DIR / FRONTEND_FILE).read_text(encoding="utf-8")
+
+    def _block(self, start: str) -> str:
+        """Return the lines from ``start`` to the line that closes the block."""
+        indent = start[: len(start) - len(start.lstrip())]
+        return self.source.split(f"\n{start}\n", 1)[1].split(f"\n{indent}}}", 1)[0]
+
+    def test_languages_have_the_same_texts(self) -> None:
+        strings = self._block("const STRINGS = {")
+        texts = {}
+        for language in ("en", "de"):
+            block = f"\n{strings}".split(f"\n  {language}: {{\n", 1)[1].split("\n  },", 1)[0]
+            texts[language] = dict(re.findall(r'^    (\w+): "(.*)",$', block, re.MULTILINE))
+            self.assertEqual(len(texts[language]), len(block.splitlines()), language)
+        self.assertEqual(list(texts["en"]), list(texts["de"]))
+        for key, text in texts["en"].items():
+            self.assertEqual(set(PLACEHOLDER.findall(text)), set(PLACEHOLDER.findall(texts["de"][key])), key)
+
+    def test_every_boiler_state_is_drawn(self) -> None:
+        phases = re.findall(r"^  (\w+): \{ fire:", self._block("const PHASES = {"), re.MULTILINE)
+        self.assertEqual(sorted(phases), sorted(BOILER_STATES.values()))
+
+    def test_the_cards_only_read_entities_that_exist(self) -> None:
+        keys = {spec.key for spec in (*SENSORS, *BINARY_SENSORS)} | {PELLET_ENERGY_KEY}
+        used = set(re.findall(r'this\.(?:read|target|pump|has|tile)\("(\w+)"', self.source))
+        self.assertGreater(len(used), 15)
+        self.assertEqual(used - keys, set())
+
+    def test_nothing_is_loaded_from_elsewhere(self) -> None:
+        self.assertEqual(re.findall(r"^import .*", self.source, re.MULTILINE), [])
+        self.assertEqual(
+            set(re.findall(r"https?://[^\s\"'`]+", self.source)), {"https://github.com/VierNeunStein/hargassner_nano"}
+        )
 
 
 if __name__ == "__main__":

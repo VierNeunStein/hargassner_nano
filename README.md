@@ -6,6 +6,11 @@ provides on its network port. No cloud, no account and no extra hardware are nee
 
 [Deutsche Anleitung](README.de.md)
 
+![The heating system card: pellets move to the boiler, the fire burns, water flows to the buffer and the heating circuits](docs/images/system-en.webp)
+
+The integration brings its own animated dashboard, see [Dashboard](#dashboard). All
+pictures show invented values.
+
 - Set up in the user interface. The integration detects the data format of your
   firmware and shows you a few decoded values to compare with the boiler's display
   before anything is created.
@@ -64,6 +69,8 @@ entity, named as the boiler names it, for example `Tplat` or `ES Run`.
 - Diagnostics files contain the last data line and the decoded values, but not the
   address of the boiler.
 
+## Installation
+
 ### HACS
 
 Hargassner Nano is in the HACS default list: in HACS search for *Hargassner Nano*,
@@ -88,6 +95,58 @@ to choose. Pick the one for your firmware version and check the values.
 To change the address later, open the entry's menu and choose *Reconfigure*. After a
 firmware update, the repair notice detects the layout again (see
 [Troubleshooting](#troubleshooting)).
+
+## Dashboard
+
+The integration contains its dashboard cards and loads them itself. There is nothing to
+install or to add as a resource.
+
+![The dashboard with the heating system, boiler, buffer and hot water, heating circuits and pellets](docs/images/dashboard-en.webp)
+
+*Settings → Dashboards → Add dashboard → Hargassner heating* creates the complete
+dashboard. If your version of Home Assistant does not list it there, create an empty
+dashboard, open it, choose *Edit → three dots → Raw configuration editor* and replace the
+content with:
+
+```yaml
+strategy:
+  type: custom:hargassner-dashboard
+  # silo_capacity: 6000  # optional, in kg, see below
+```
+
+The dashboard is built from the entities of your boiler each time you open it. Parts
+without entities are left out, and entities you enable later appear by themselves. Hidden
+entities stay hidden. A second page lists all entities.
+
+The cards are also in the card picker of every other dashboard:
+
+| Card | Shows |
+|---|---|
+| `custom:hargassner-system-card` | The whole system: pellets, boiler, buffer, hot water and up to four heating circuits |
+| `custom:hargassner-boiler-card` | Fire, output, operating stage, boiler temperature with its target, flue gas and more |
+| `custom:hargassner-storage-card` | Temperature layers of the buffer, hot water tank and their pumps |
+| `custom:hargassner-circuits-card` | Flow, target and room temperatures and the pump of every heating circuit |
+| `custom:hargassner-pellets-card` | Stock, consumption of the last seven days and how long the stock lasts |
+
+All options can be set in the visual editor:
+
+| Option | Meaning |
+|---|---|
+| `device_id` | The boiler to show. Without it, the first one is used. |
+| `silo_capacity` | Capacity of the silo in kg, for the level in the drawing (system and pellets card, dashboard). Without it, the highest level of the last 12 months counts as full. |
+
+![The heating system when it is off, ignites, reports a fault and cannot be reached](docs/images/states-en.webp)
+
+- The animations follow the values: the fire follows the boiler state and the output,
+  water only moves where a pump runs, and the colours show the temperatures. The boiler
+  does not report its screw conveyor, so the pellets move while it ignites or burns.
+- A value that is not available is shown as unknown, never as "off" or "no fault".
+- *Lasts about* divides the stock by the average consumption of the last full days. Both
+  come from the statistics of Home Assistant, which start with the setup.
+- The cards are in English and German, follow the light or dark theme and stand still if
+  your device is set to reduce motion. Tapping a value opens its details.
+- The cards only show values. Like the integration, they cannot change anything on the
+  boiler.
 
 ## Supported boilers and firmware
 

@@ -27,3 +27,7 @@ DEFAULT_SCAN_INTERVAL: Final = 60  # seconds
 MIN_SCAN_INTERVAL: Final = 10
 MAX_SCAN_INTERVAL: Final = 3600
 DEFAULT_PELLET_ENERGY: Final = 4.8  # kWh per kg of wood pellets
+
+# Dashboard cards: the folder "frontend" is served at this address
+FRONTEND_URL: Final = "/hargassner_nano_static"
+FRONTEND_FILE: Final = "hargassner-nano.js"

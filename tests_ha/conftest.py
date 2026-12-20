@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Generator
 import importlib.util
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -64,6 +64,16 @@ class FakeBoiler:
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
     """Let Home Assistant load the integration from custom_components."""
+
+
+@pytest.fixture(autouse=True)
+def extra_js(hass: HomeAssistant) -> Generator[MagicMock]:
+    """Pretend that the web server and the frontend run; its package is not installed here."""
+    hass.config.components.update({"http", "frontend"})
+    hass.http = MagicMock()
+    hass.http.async_register_static_paths = AsyncMock()
+    with patch(f"{PACKAGE}.add_extra_js_url") as mock:
+        yield mock
 
 
 @pytest.fixture

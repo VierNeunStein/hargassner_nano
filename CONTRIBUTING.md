@@ -15,9 +15,10 @@ Everything in `custom_components/hargassner_nano`:
 | `layout_data.py` | The built-in `DAQPRJ` definitions. |
 | `model.py` | Which entities exist for a layout and how their values are derived. |
 | `texts.py` | Fault texts and the value preview of the setup dialog. |
+| `frontend/hargassner-nano.js` | The dashboard: cards, editor and strategy. Plain JavaScript, no build step. |
 | the rest | Home Assistant: config flow, coordinator, entities, diagnostics, translations. |
 
-The first five files do not import Home Assistant, so they can be tested and used
+The Python files above do not import Home Assistant, so they can be tested and used
 without it.
 
 ## Adding a layout
@@ -37,6 +38,10 @@ every installation that uses the layout. Add a new entry instead.
 Add a `SensorSpec` or `BinarySpec` to `model.py`, naming the channel as it appears in
 the `DAQPRJ` definitions, and its name to `translations/en.json` and
 `translations/de.json`. Keys are part of the unique ids and must not be renamed.
+
+To show it on the dashboard, read it by its key in `frontend/hargassner-nano.js` and add
+the key to `DETAIL_GROUPS`. A value that is missing must look unknown, never "off" or "fine".
+All drawings are made for this project. Please do not add graphics or logos of Hargassner.
 
 ## Tests
 
@@ -59,7 +64,21 @@ python -m pytest tests_ha
 Run the two test folders separately: Home Assistant's test plugin blocks the network
 sockets that `tests/test_client.py` uses.
 
-The GitHub workflow runs both, plus Home Assistant's `hassfest` and the HACS validation.
+The dashboard cards are tested in a headless Chrome, Chromium or Edge, with a simulated
+Home Assistant: every card in every boiler state, width and language. No packages are
+needed, only the font Roboto (or the folder of its `.woff2` files in `ROBOTO_DIR`):
+
+```bash
+python -m unittest tests_frontend.test_cards
+```
+
+To look at the cards, start the test page and open the address it prints:
+
+```bash
+python -m tests_frontend.server
+```
+
+The GitHub workflow runs all three, plus Home Assistant's `hassfest` and the HACS validation.
 
 To see what a real boiler sends:
 

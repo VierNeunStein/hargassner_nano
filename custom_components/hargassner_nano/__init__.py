@@ -4,11 +4,16 @@ from __future__ import annotations
 
 from functools import partial
 import logging
+from pathlib import Path
 
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SCAN_INTERVAL, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
-from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.helpers import config_validation as cv, entity_registry as er, issue_registry as ir
+from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from .client import HargassnerError, async_is_public_address, async_read_telegram
 from .const import (
@@ -20,6 +25,8 @@ from .const import (
     DEFAULT_PORT,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    FRONTEND_FILE,
+    FRONTEND_URL,
     LAYOUT_AUTO,
     LAYOUT_CUSTOM,
 )
@@ -30,6 +37,14 @@ from .model import entity_keys
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Serve the dashboard cards, once for all boilers."""
+    await _async_register_frontend(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: HargassnerConfigEntry) -> bool:
@@ -59,6 +74,20 @@ async def async_unload_entry(hass: HomeAssistant, entry: HargassnerConfigEntry) 
     ir.async_delete_issue(hass, DOMAIN, layout_issue_id(entry.entry_id))
     ir.async_delete_issue(hass, DOMAIN, address_issue_id(entry.entry_id))
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def _async_register_frontend(hass: HomeAssistant) -> None:
+    """Serve the cards and load them on every page, so nobody has to add a resource."""
+    directory = Path(__file__).parent / "frontend"
+    integration = await async_get_integration(hass, DOMAIN)
+
+    def modified() -> int:
+        return int((directory / FRONTEND_FILE).stat().st_mtime)
+
+    # Version and time in the address: browsers fetch the file again after an update.
+    stamp = await hass.async_add_executor_job(modified)
+    await hass.http.async_register_static_paths([StaticPathConfig(FRONTEND_URL, str(directory), cache_headers=False)])
+    add_extra_js_url(hass, f"{FRONTEND_URL}/{FRONTEND_FILE}?v={integration.version}-{stamp}")
 
 
 async def _async_check_address(hass: HomeAssistant, entry: HargassnerConfigEntry, host: str) -> None:

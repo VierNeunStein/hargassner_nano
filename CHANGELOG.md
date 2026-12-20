@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Animated dashboard, built into the integration: *Settings → Dashboards → Add dashboard →
+  Hargassner heating*. It is built from the entities of the boiler; parts without entities
+  are left out. No resource and no other card has to be installed.
+- Five cards for other dashboards, with a visual editor: heating system, boiler, buffer and
+  hot water, heating circuits, pellets. In English and German, for light and dark themes,
+  and without movement if the device is set to reduce motion.
+
+### Changed
+
+- Manifest: `frontend` and `http` are dependencies, for the dashboard.
+- CI: the cards are checked in a browser, in all boiler states and from 320 px width.
+
 ## 2.1.0 (2026-12-15)
 
 ### Added

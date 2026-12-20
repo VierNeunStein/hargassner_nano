@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+from unittest.mock import MagicMock
+
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.hargassner_nano.client import CannotConnect
@@ -12,6 +15,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SCAN_INTERVAL, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.loader import async_get_integration
 
 from .conftest import HOST, NANO2_VALUES, PORT, TITLE, FakeBoiler, setup_entry
 
@@ -32,6 +36,23 @@ async def test_setup_and_unload(
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_dashboard_cards_are_served(
+    hass: HomeAssistant, boiler: FakeBoiler, entry: MockConfigEntry, extra_js: MagicMock
+) -> None:
+    """The cards are registered once, no matter how many boilers there are or how often they reload."""
+    await setup_entry(hass, entry)
+    await setup_entry(hass, MockConfigEntry(domain=DOMAIN, unique_id="second", data=dict(entry.data)))
+    assert await hass.config_entries.async_reload(entry.entry_id)
+
+    hass.http.async_register_static_paths.assert_awaited_once()
+    [[path]] = hass.http.async_register_static_paths.await_args.args
+    extra_js.assert_called_once()
+    file, _, query = extra_js.call_args.args[1].partition("?")
+    assert (Path(path.path) / file.removeprefix(f"{path.url_path}/")).is_file()
+    integration = await async_get_integration(hass, DOMAIN)
+    assert query.startswith(f"v={integration.version}-")
 
 
 async def test_setup_retries_when_boiler_unreachable(
