@@ -120,6 +120,11 @@ _PREVIEW: dict[str, tuple[str, str]] = {
     "pellet_silo": ("Pelletlagerstand", "Pellet stock"),
     "pellet_consumption_total": ("Pelletverbrauch gesamt", "Pellet consumption, total"),
 }
+# The other heating circuits and tanks are only shown if they are installed: name key -> texts.
+_PREVIEW_INSTALLED: dict[str, tuple[str, str]] = {
+    "hc_flow_temp": ("Vorlauf Heizkreis {}", "Flow heating circuit {}"),
+    "dhw_n_temp": ("Boiler {} (Warmwasser)", "Hot water tank {}"),
+}
 _PREVIEW_UNITS = {
     Kind.TEMPERATURE: "°C",
     Kind.PERCENT: "%",
@@ -127,6 +132,10 @@ _PREVIEW_UNITS = {
     Kind.WEIGHT_TOTAL: "kg",
 }
 _NOT_INSTALLED = ("nicht angeschlossen", "not installed")
+_UNDESCRIBED = (
+    "{} Werte beschreibt die Heizung nicht selbst; sie wurden erkannt und werden übergangen",
+    "{} values are not described by the boiler itself; they were detected and are skipped",
+)
 _UNKNOWN_STATE = ("unbekannt ({})", "unknown ({})")
 
 
@@ -157,9 +166,11 @@ def preview_lines(layout: Layout, telegram: Telegram, language: str | None) -> l
     lines: list[str] = []
     for item in resolve_sensors(layout):
         label = _PREVIEW.get(item.spec.key)
+        value = sensor_value(item.spec, item.channel, telegram)
+        if label is None and value is not None and item.spec.name_key in _PREVIEW_INSTALLED:
+            label = tuple(text.format(item.spec.circuit) for text in _PREVIEW_INSTALLED[item.spec.name_key])
         if label is None:
             continue
-        value = sensor_value(item.spec, item.channel, telegram)
         if item.spec.kind is Kind.STATE:
             raw = telegram.analog.get(item.channel.key)
             text = state_text(value, language) if isinstance(value, str) else _UNKNOWN_STATE[index].format(raw)
@@ -169,3 +180,8 @@ def preview_lines(layout: Layout, telegram: Telegram, language: str | None) -> l
             text = f"{value} {_PREVIEW_UNITS[item.spec.kind]}"
         lines.append(f"{label[index]}: {text}")
     return lines
+
+
+def undescribed_line(count: int, language: str | None) -> str:
+    """Return the line of the setup dialog about values ``fit_daqprj`` skips."""
+    return _UNDESCRIBED[_index(language)].format(count)

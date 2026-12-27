@@ -231,6 +231,6 @@ async def test_raw_channels(hass: HomeAssistant, boiler: FakeBoiler) -> None:
         for reg_entry in er.async_entries_for_config_entry(registry, entry.entry_id)
         if reg_entry.unique_id.startswith(f"{entry.entry_id}_raw_")
     ]
-    assert len(raw) == 78 + 109
+    assert len(raw) == 76 + 107
     assert all(reg_entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION for reg_entry in raw)
     assert all(reg_entry.entity_category == "diagnostic" for reg_entry in raw)

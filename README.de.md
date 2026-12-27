@@ -1,7 +1,7 @@
 # Hargassner Nano für Home Assistant
 
 Lokale, rein lesende Integration für Hargassner-Pelletheizungen mit Touch-Steuerung
-(Nano.2, Nano-PK, Classic, HSV und Verwandte). Sie liest den Datenstrom, den die
+(Nano.2, Nano.4, Nano-PK, Classic, HSV und Verwandte). Sie liest den Datenstrom, den die
 Heizung an ihrem Netzwerkanschluss ausgibt. Cloud, Benutzerkonto und zusätzliche
 Hardware sind nicht nötig.
 
@@ -15,9 +15,10 @@ Die Integration bringt ein eigenes animiertes Dashboard mit, siehe
 - Einrichtung in der Oberfläche. Die Integration erkennt das Datenformat deiner
   Firmware und zeigt dir einige entschlüsselte Werte zum Vergleich mit dem Display der
   Heizung, bevor etwas angelegt wird.
-- 15 Firmware-Formate sind eingebaut. Für jede andere Firmware fügst du die
+- 16 Firmware-Formate sind eingebaut. Für jede andere Firmware fügst du die
   Beschreibung ein, die die Heizung selbst schreibt (siehe
-  [Meine Firmware ist nicht dabei](#meine-firmware-ist-nicht-dabei)).
+  [Meine Firmware ist nicht dabei](#meine-firmware-ist-nicht-dabei)). Sendet die Heizung
+  ein paar Werte mehr, als sie beschreibt, werden deren Stellen erkannt.
 - Sendet die Heizung ein unerwartetes Format (zum Beispiel nach einem Firmware-Update),
   werden die Entitäten „nicht verfügbar“ und es erscheint ein Reparaturhinweis. Falsche
   Werte werden nie angezeigt. Der Hinweis erkennt das neue Format und zeigt dir vor dem
@@ -42,7 +43,7 @@ Angelegt wird, was die Heizung liefert. Entitäten nicht vorhandener Anlagenteil
 | Kessel Solltemperatur, Leistung, Restsauerstoff, Saugzug | |
 | Außentemperatur (aktuell und Mittel) | |
 | Puffer Temperatur oben / Mitte / unten, Füllgrad, Solltemperatur | |
-| Boilertemperatur, Boilerladepumpe | |
+| Warmwasserboiler A, 1 bis 3 und B: Temperatur, Ladepumpe | |
 | Heizkreise A, 1 bis 6 und B: Vorlauftemperatur, Vorlauf-Soll, Pumpe, Raumtemperatur, Raum-Soll | Raumwerte brauchen ein Raumgerät |
 | Silostand, Pelletverbrauch | Verbrauch ist ein Zähler in kg |
 | Pelletenergie | kWh, für das Energie-Dashboard |
@@ -127,9 +128,9 @@ Die Karten stehen auch in der Kartenauswahl jedes anderen Dashboards:
 
 | Karte | Zeigt |
 |---|---|
-| `custom:hargassner-system-card` | Die ganze Anlage: Pellets, Kessel, Puffer, Warmwasser und bis zu vier Heizkreise |
+| `custom:hargassner-system-card` | Die ganze Anlage: Pellets, Kessel, Puffer, bis zu drei Warmwasserboiler und vier Heizkreise |
 | `custom:hargassner-boiler-card` | Feuer, Leistung, Betriebsphase, Kesseltemperatur mit Sollwert, Abgas und mehr |
-| `custom:hargassner-storage-card` | Temperaturschichten im Puffer, Warmwasser und ihre Pumpen |
+| `custom:hargassner-storage-card` | Temperaturschichten im Puffer, alle Warmwasserboiler und ihre Pumpen |
 | `custom:hargassner-circuits-card` | Vorlauf-, Soll- und Raumtemperatur und die Pumpe jedes Heizkreises |
 | `custom:hargassner-pellets-card` | Vorrat, Verbrauch der letzten sieben Tage und wie lange der Vorrat reicht |
 
@@ -163,6 +164,7 @@ Firmware-Version steht am Touch-Display.
 | Format | Werte pro Zeile | Stand |
 |---|---|---|
 | Nano.2 | 124 | Mit dem Display der Nano.2 des Autors abgeglichen |
+| Nano.4, V14.1HAR.q | 177 | Beschreibung und Datenzeile einer Nano.4 25, siehe [Issue #4](https://github.com/VierNeunStein/hargassner_nano/issues/4) |
 | Nano.2, V14.1HAR.q1 | 120 | Aus einer Aufzeichnung des Herstellers |
 | Nano-PK Plus, V14.1HAR.q | 121 | Community |
 | Nano.2 / Nano-PK, V14.1HAR.q1, Variante mit 9 Statusworten | 121 | Community |
@@ -197,6 +199,30 @@ Jede Heizung kann ihr Datenformat selbst beschreiben:
 
 Bitte eröffne zusätzlich ein Issue und hänge den Block an, damit das Format für alle
 mit derselben Firmware eingebaut werden kann.
+
+### Der Block beschreibt weniger Werte, als die Heizung sendet
+
+Manche Heizungen senden ein paar Werte, die in ihrer eigenen Beschreibung fehlen. Die
+Integration erkennt deren Stellen an den Zahlenformaten der Datenzeile und lässt sie aus.
+Die Werteprüfung nennt dann ihre Anzahl. Auch Umlaute und Gradzeichen, die beim Öffnen der
+Datei mit dem falschen Zeichensatz beschädigt wurden, werden repariert.
+
+Das geschieht nur, wenn das Ergebnis sicher ist. Könnte eine Entität den falschen Wert
+bekommen, erscheint stattdessen die Meldung, dass der Block eine andere Anzahl von Werten
+beschreibt. Stammt der Block von dieser Heizung, kannst du ihn dann von Hand ergänzen:
+
+1. Besorge dir eine Datenzeile der Heizung, zum Beispiel mit `tools/capture.py` (siehe
+   [Fehlersuche](#fehlersuche)), und vergleiche sie mit den Kanälen des Blocks. Der erste
+   Wert nach `pm` gehört zu Kanal 0. Suche die Stelle, ab der die Werte nicht mehr passen,
+   zum Beispiel eine Temperatur von `120.0` bei einem Pumpenstatus.
+2. Füge dort einen Kanal ein: `<CHANNEL id='61' name='unused 1'/>`. Kanäle, deren Name mit
+   `unused` beginnt, werden nie zu Entitäten.
+3. Erhöhe die `id` aller analogen Kanäle dahinter um eins, sodass keine Nummer fehlt oder
+   doppelt vorkommt. Wiederhole das, bis die Anzahl der Werte stimmt.
+4. Füge den Block ein und vergleiche die Werte mit dem Display der Heizung.
+
+Um eine Beschreibung später zu korrigieren, wähle *Neu konfigurieren* und *Beschreibung der
+Heizung verwenden (DAQPRJ)*. Die verwendete Beschreibung ist dort schon eingetragen.
 
 ## Optionen
 
@@ -248,7 +274,8 @@ Ein geänderter Heizwert wirkt nur auf Pellets, die danach verbrannt werden.
 
 - **Ohne Home Assistant:** `python tools/capture.py 192.168.1.50 --all` (Python 3.12
   oder neuer, keine Pakete nötig) zeigt, was die Heizung sendet und wie jedes
-  eingebaute Format es entschlüsselt.
+  eingebaute Format es entschlüsselt. Mit `--daqprj DAQ00000.DAQ` verwendet das Skript die
+  Beschreibung aus dieser Datei.
 
 ## So funktioniert es
 

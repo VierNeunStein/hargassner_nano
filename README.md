@@ -1,7 +1,7 @@
 # Hargassner Nano for Home Assistant
 
 Local, read-only integration for Hargassner pellet boilers with touch control
-(Nano.2, Nano-PK, Classic, HSV and relatives). It reads the data stream the boiler
+(Nano.2, Nano.4, Nano-PK, Classic, HSV and relatives). It reads the data stream the boiler
 provides on its network port. No cloud, no account and no extra hardware are needed.
 
 [Deutsche Anleitung](README.de.md)
@@ -14,8 +14,9 @@ pictures show invented values.
 - Set up in the user interface. The integration detects the data format of your
   firmware and shows you a few decoded values to compare with the boiler's display
   before anything is created.
-- 15 firmware layouts are built in. For any other firmware you paste the description
+- 16 firmware layouts are built in. For any other firmware you paste the description
   the boiler writes itself (see [My firmware is not listed](#my-firmware-is-not-listed)).
+  If the boiler sends a few values more than it describes, their places are detected.
 - If the boiler ever sends a format the integration does not expect (for example after
   a firmware update), the entities become unavailable and a repair notice appears. Wrong
   values are never shown. The notice detects the new layout and shows you a few values
@@ -39,7 +40,7 @@ Created when the boiler provides the value. Entities of parts that are not insta
 | Boiler target temperature, output, residual oxygen, induced draft fan | |
 | Outside temperature (current and average) | |
 | Buffer temperature top / middle / bottom, charge level, target temperature | |
-| Hot water tank temperature, hot water charging pump | |
+| Hot water tanks A, 1 to 3 and B: temperature, charging pump | |
 | Heating circuits A, 1 to 6 and B: flow temperature, flow target, pump, room temperature, room target | Room values need a room unit |
 | Pellet stock, pellet consumption | Consumption is a counter in kg |
 | Pellet energy | kWh, for the energy dashboard |
@@ -122,9 +123,9 @@ The cards are also in the card picker of every other dashboard:
 
 | Card | Shows |
 |---|---|
-| `custom:hargassner-system-card` | The whole system: pellets, boiler, buffer, hot water and up to four heating circuits |
+| `custom:hargassner-system-card` | The whole system: pellets, boiler, buffer, up to three hot water tanks and four heating circuits |
 | `custom:hargassner-boiler-card` | Fire, output, operating stage, boiler temperature with its target, flue gas and more |
-| `custom:hargassner-storage-card` | Temperature layers of the buffer, hot water tank and their pumps |
+| `custom:hargassner-storage-card` | Temperature layers of the buffer, all hot water tanks and their pumps |
 | `custom:hargassner-circuits-card` | Flow, target and room temperatures and the pump of every heating circuit |
 | `custom:hargassner-pellets-card` | Stock, consumption of the last seven days and how long the stock lasts |
 
@@ -156,6 +157,7 @@ version is shown on the touch display.
 | Layout | Values per line | Status |
 |---|---|---|
 | Nano.2 | 124 | Checked against the display of the author's Nano.2 |
+| Nano.4, V14.1HAR.q | 177 | Description and data line of a Nano.4 25, see [issue #4](https://github.com/VierNeunStein/hargassner_nano/issues/4) |
 | Nano.2, V14.1HAR.q1 | 120 | From a manufacturer log file |
 | Nano-PK Plus, V14.1HAR.q | 121 | Community |
 | Nano.2 / Nano-PK, V14.1HAR.q1, variant with 9 status words | 121 | Community |
@@ -190,6 +192,30 @@ Every boiler can describe its own data format:
 
 Please also open an issue and attach the block, so the layout can be built in for
 everyone with the same firmware.
+
+### The block describes fewer values than the boiler sends
+
+Some boilers send a few values that their own description does not list. The integration
+detects their places from the number formats of the line and leaves them out. The value
+check then says how many there are. Umlauts and degree signs that were damaged by opening
+the file with the wrong character set are repaired as well.
+
+This only happens if the result is certain. If an entity could get the wrong value, you see
+the message that the block describes a different number of values instead. If the block is
+from this boiler, you can then complete it by hand:
+
+1. Get a data line of the boiler, for example with `tools/capture.py` (see
+   [Troubleshooting](#troubleshooting)), and compare it with the channels of the block. The
+   first value after `pm` belongs to channel 0. Look for the place from which the values no
+   longer make sense, for example a temperature of `120.0` at a pump status.
+2. Insert a channel there: `<CHANNEL id='61' name='unused 1'/>`. Channels whose name starts
+   with `unused` never become entities.
+3. Increase the `id` of all analog channels behind it by one, so that there is no gap and no
+   number twice. Repeat this until the number of values is right.
+4. Paste the block and compare the values with the display of the boiler.
+
+To correct a definition later, choose *Reconfigure* and *Use the boiler's own description
+(DAQPRJ)*. The definition in use is already filled in.
 
 ## Options
 
@@ -237,7 +263,7 @@ Changing the energy content only affects pellets burnt from then on.
 
 - **Without Home Assistant:** `python tools/capture.py 192.168.1.50 --all` (Python 3.12
   or newer, no packages needed) prints what the boiler sends and how each built-in
-  layout decodes it.
+  layout decodes it. With `--daqprj DAQ00000.DAQ` it uses the description from that file.
 
 ## How it works
 

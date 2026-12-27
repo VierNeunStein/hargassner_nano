@@ -38,6 +38,9 @@ RAW_PREFIX = "raw_"
 
 # Heating circuits as the boiler numbers them.
 CIRCUITS = ("A", "1", "2", "3", "4", "5", "6", "B")
+# Hot water tanks as the boiler numbers them. Tank 1 has the keys and names it had before
+# the others were supported.
+TANKS = ("A", "1", "2", "3", "B")
 
 
 class Kind(StrEnum):
@@ -71,6 +74,7 @@ class SensorSpec:
     check_connected: bool = False
     # Probes that must be installed for the entity to be enabled by default.
     presence: tuple[str, ...] = ()
+    # Number of the heating circuit or hot water tank, for the entity name.
     circuit: str | None = None
     diagnostic: bool = False
 
@@ -90,6 +94,7 @@ class BinarySpec:
     translation_key: str = ""
     enabled: bool = True
     presence: tuple[str, ...] = ()
+    # Number of the heating circuit or hot water tank, for the entity name.
     circuit: str | None = None
 
     @property
@@ -140,6 +145,35 @@ def _circuit_sensors(circuit: str) -> tuple[SensorSpec, ...]:
     )
 
 
+def _tank_sensor(tank: str) -> SensorSpec:
+    probe = f"TB{tank}"
+    if tank == "1":
+        return SensorSpec("dhw_temp", Kind.TEMPERATURE, (probe,), check_connected=True, presence=(probe,))
+    return SensorSpec(
+        f"dhw{tank.lower()}_temp",
+        Kind.TEMPERATURE,
+        (probe,),
+        translation_key="dhw_n_temp",
+        check_connected=True,
+        presence=(probe,),
+        circuit=tank,
+    )
+
+
+def _tank_pump(tank: str) -> BinarySpec:
+    probe = f"TB{tank}"
+    if tank == "1":
+        return BinarySpec("dhw_pump", BinaryKind.RUNNING, ("BP1",), presence=(probe,))
+    return BinarySpec(
+        f"dhw{tank.lower()}_pump",
+        BinaryKind.RUNNING,
+        (f"BP{tank}",),
+        translation_key="dhw_n_pump",
+        presence=(probe,),
+        circuit=tank,
+    )
+
+
 SENSORS: tuple[SensorSpec, ...] = (
     # Boiler
     SensorSpec("state", Kind.STATE, ("ZK",)),
@@ -162,7 +196,7 @@ SENSORS: tuple[SensorSpec, ...] = (
     SensorSpec("buffer_fill", Kind.PERCENT, ("Puff Füllgrad",), presence=("TPo",)),
     SensorSpec("buffer_setpoint", Kind.TEMPERATURE, ("Puffer_soll oben", "Puffer_soll"), enabled=False),
     # Domestic hot water
-    SensorSpec("dhw_temp", Kind.TEMPERATURE, ("TB1",), check_connected=True, presence=("TB1",)),
+    *(_tank_sensor(tank) for tank in TANKS),
     # Pellets
     SensorSpec("pellet_silo", Kind.WEIGHT, ("Lagerstand",)),
     SensorSpec("pellet_consumption_total", Kind.WEIGHT_TOTAL, CONSUMPTION_CHANNELS),
@@ -173,7 +207,7 @@ SENSORS: tuple[SensorSpec, ...] = (
 BINARY_SENSORS: tuple[BinarySpec, ...] = (
     BinarySpec("error_status", BinaryKind.PROBLEM, ("Störung",)),
     BinarySpec("buffer_pump", BinaryKind.RUNNING, ("RLP/PuffP",)),
-    BinarySpec("dhw_pump", BinaryKind.RUNNING, ("BP1",), presence=("TB1",)),
+    *(_tank_pump(tank) for tank in TANKS),
     *(
         BinarySpec(
             "hk1_pump" if circuit == "1" else f"hc{circuit.lower()}_pump",
@@ -243,6 +277,21 @@ def raw_digital_channels(layout: Layout) -> list[DigitalChannel]:
     """Return the status bits that no binary sensor above uses."""
     used = {item.channel.key for item in resolve_binary_sensors(layout) if item.channel is not None}
     return [channel for channel in layout.digital if channel.key not in used and not channel.is_placeholder]
+
+
+def promoted_raw_keys(layout: Layout) -> tuple[dict[str, str], dict[str, str]]:
+    """Return the raw keys of channels that have an entity of their own now, with its key.
+
+    One mapping for sensors and one for binary sensors. A channel moves from the optional
+    raw entities to the regular ones when a version of the integration adds it.
+    """
+    sensors = {RAW_PREFIX + item.channel.key: item.spec.key for item in resolve_sensors(layout)}
+    binary = {
+        RAW_PREFIX + item.channel.key: item.spec.key
+        for item in resolve_binary_sensors(layout)
+        if item.channel is not None
+    }
+    return sensors, binary
 
 
 def has_pellet_energy(layout: Layout) -> bool:

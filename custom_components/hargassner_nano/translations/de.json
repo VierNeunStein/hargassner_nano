@@ -31,7 +31,7 @@
       },
       "custom": {
         "title": "Beschreibung der Heizung verwenden",
-        "description": "Die Heizung sendet {count} Werte pro Zeile. Was sie bedeuten, kann die Heizung selbst beschreiben:\n\n1. Aktiviere am Touch-Display die Aufzeichnung auf SD-Karte und stecke für einige Minuten eine SD-Karte ein.\n2. Öffne die Datei `{file}` von der Karte in einem Texteditor.\n3. Weit oben steht ein Block, der mit `{tag_open}` beginnt und mit `{tag_close}` endet. Kopiere den ganzen Block und füge ihn unten ein.",
+        "description": "Die Heizung sendet {count} Werte pro Zeile. Was sie bedeuten, kann die Heizung selbst beschreiben:\n\n1. Aktiviere am Touch-Display die Aufzeichnung auf SD-Karte und stecke für einige Minuten eine SD-Karte ein.\n2. Öffne die Datei `{file}` von der Karte in einem Texteditor.\n3. Weit oben steht ein Block, der mit `{tag_open}` beginnt und mit `{tag_close}` endet. Kopiere den ganzen Block und füge ihn unten ein.\n\nSendet die Heizung ein paar Werte mehr, als der Block beschreibt, werden deren Stellen automatisch erkannt. Du kannst den Block auch von Hand anpassen.",
         "data": {
           "custom_daqprj": "DAQPRJ-Block"
         }
@@ -50,7 +50,7 @@
       "cannot_connect": "Keine Verbindung. Prüfe die Adresse und ob die Heizung eingeschaltet und im Netzwerk erreichbar ist.",
       "no_telegram": "Das Gerät antwortet, sendet aber keine Hargassner-Daten. Prüfe Adresse und Port.",
       "invalid_daqprj": "Das ist kein verwendbarer DAQPRJ-Block. Kopiere alles vom öffnenden bis zum schließenden DAQPRJ-Tag.",
-      "count_mismatch": "Der Block beschreibt eine andere Anzahl von Werten, als die Heizung sendet ({count}). Er stammt vermutlich von einer anderen Firmware-Version."
+      "count_mismatch": "Der Block beschreibt eine andere Anzahl von Werten, als die Heizung sendet ({count}). Er stammt vermutlich von einer anderen Firmware-Version. Stammt er von dieser Heizung, ließen sich die Stellen der fehlenden Werte nicht sicher erkennen: Ergänze dann für jeden von Hand einen Kanal namens unused, wie in der Anleitung (README) beschrieben."
     },
     "abort": {
       "already_configured": "Diese Heizung ist bereits eingerichtet.",
@@ -153,6 +153,9 @@
       "dhw_temp": {
         "name": "Boilertemperatur"
       },
+      "dhw_n_temp": {
+        "name": "Boiler {circuit} Temperatur"
+      },
       "pellet_silo": {
         "name": "Silostand"
       },
@@ -200,6 +203,9 @@
       },
       "dhw_pump": {
         "name": "Boilerladepumpe"
+      },
+      "dhw_n_pump": {
+        "name": "Boiler {circuit} Ladepumpe"
       },
       "hc_pump": {
         "name": "Heizkreispumpe {circuit}"

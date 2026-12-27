@@ -47,6 +47,7 @@ const STRINGS = {
     outside_avg: "Outside (average)",
     buffer: "Buffer",
     dhw: "Hot water",
+    dhw_n: "Hot water {tank}",
     circuit: "Circuit {circuit}",
     pump_on: "Pump on",
     pump_off: "Pump off",
@@ -129,6 +130,7 @@ const STRINGS = {
     outside_avg: "Außen (Mittel)",
     buffer: "Puffer",
     dhw: "Warmwasser",
+    dhw_n: "Boiler {tank}",
     circuit: "Heizkreis {circuit}",
     pump_on: "Pumpe läuft",
     pump_off: "Pumpe aus",
@@ -199,6 +201,9 @@ const STAGES = ["start", "ignite", "heat", "embers", "clean"];
 const CIRCUITS = ["A", "1", "2", "3", "4", "5", "6", "B"];
 /** Circuits drawn in the overview; the circuits card shows all of them. */
 const MAX_SCENE_CIRCUITS = 4;
+const TANKS = ["A", "1", "2", "3", "B"];
+/** Hot water tanks drawn in the overview; the storage card shows all of them. */
+const MAX_SCENE_TANKS = 3;
 /** Without any new value for this long, the time of the last change is no longer shown as "live". */
 const OLD_VALUES = 60 * 60 * 1000;
 /** Share of the silo below which the stock counts as low. */
@@ -279,6 +284,16 @@ function circuitsOf(map) {
   return CIRCUITS.filter((circuit) => Object.values(CIRCUIT_KEYS).some((part) => map[circuitKey(circuit, part)]));
 }
 
+/** Key of a hot water tank's value ("temp", "pump") as in model.py: tank 1 has no number. */
+function tankKey(tank, part) {
+  return `dhw${tank === "1" ? "" : tank.toLowerCase()}_${part}`;
+}
+
+/** Hot water tanks that have at least one entity. */
+function tanksOf(map) {
+  return TANKS.filter((tank) => map[tankKey(tank, "temp")] || map[tankKey(tank, "pump")]);
+}
+
 /** Keys guessed from translation keys and names, in case the registry cannot be asked. */
 function guessKeys(hass, ids) {
   const map = {};
@@ -287,7 +302,9 @@ function guessKeys(hass, ids) {
     if (!translationKey) continue;
     const part = CIRCUIT_KEYS[translationKey];
     let key = translationKey === "error" ? "error_number" : translationKey;
-    if (part) key = circuitKey(/(?:^|\s)([AB1-6])(?:\s|$)/.exec(name || "")?.[1] || "1", part);
+    const number = /(?:^|\s)([AB1-6])(?:\s|$)/.exec(name || "")?.[1] || "1";
+    if (part) key = circuitKey(number, part);
+    if (translationKey.startsWith("dhw_n_")) key = tankKey(number, translationKey.slice(6));
     map[key] ??= id;
   }
   return map;
@@ -1043,6 +1060,11 @@ class HargassnerBaseCard extends HTMLElement {
     return `<div class="banner fault" data-key="fault"${this.more(fault.id, `${title}: ${text}`)}>${icon("alert")}<div><b>${esc(title)}</b>${esc(text)}</div></div>`;
   }
 
+  /** Name of a hot water tank. The number only matters if there are several. */
+  tankName(tank, single) {
+    return tanksOf(this._keys).length > 1 ? this.t("dhw_n", { tank }) : this.t(single);
+  }
+
   tile(key, name, label, spin = false) {
     const value = this.read(key);
     if (!value.exists) return "";
@@ -1176,13 +1198,14 @@ class HargassnerSystemCard extends HargassnerBaseCard {
     </g>`;
   }
 
-  /** Hot water tank and heating circuits with the values to draw them. */
+  /** Hot water tanks and heating circuits with the values to draw them. */
   consumers() {
     const items = [];
-    if (this.has("dhw_temp", "dhw_pump")) {
-      const flow = this.pump("dhw_pump");
+    for (const tank of tanksOf(this._keys).slice(0, MAX_SCENE_TANKS)) {
+      const pumpKey = tankKey(tank, "pump");
+      const flow = this.pump(pumpKey);
       const note = flow ? this.t({ on: "dhw_on", off: "dhw_off" }[flow] || "pump_short_unknown") : "";
-      items.push({ name: this.t("dhw"), value: this.read("dhw_temp"), flow, note, pumpKey: "dhw_pump", tank: true, height: 78, hot: 18, cold: 56 });
+      items.push({ name: this.tankName(tank, "dhw"), value: this.read(tankKey(tank, "temp")), flow, note, pumpKey, tank: true, height: 78, hot: 18, cold: 56 });
     }
     for (const circuit of circuitsOf(this._keys).slice(0, MAX_SCENE_CIRCUITS)) {
       const pumpKey = circuitKey(circuit, "pump");
@@ -1324,6 +1347,8 @@ class HargassnerSystemCard extends HargassnerBaseCard {
       const text = this.t(`fault_${level}`);
       pills.push(`<div class="pill ${level === "none" ? "ok" : "unknown"}"${this.more(id, text)}>${icon(level === "none" ? "check" : "question")}${esc(text)}</div>`);
     }
+    const moreTanks = tanksOf(this._keys).length - MAX_SCENE_TANKS;
+    if (moreTanks > 0) pills.push(`<div class="pill">${icon("tank")}+${moreTanks} ${esc(this.t("dhw"))}</div>`);
     const more = circuitsOf(this._keys).length - MAX_SCENE_CIRCUITS;
     if (more > 0) pills.push(`<div class="pill">${icon("radiator")}+${more} ${esc(this.t("circuits"))}</div>`);
     return pills.join("");
@@ -1511,16 +1536,18 @@ class HargassnerStorageCard extends HargassnerBaseCard {
       const meter = `<div class="meter${fill.number === null ? " unknown" : ""}"><div style="width:${clamp(fill.number ?? 0, 0, 100)}%"></div></div>`;
       columns.push(`<section data-key="buffer"><h3>${esc(this.t("storage_buffer"))}</h3>${this.tank("buffer", probes, this.pump("buffer_pump"))}${this.fact(fill, this.t("fill"))}${fill.exists ? meter : ""}${this.fact(this.target("buffer_setpoint"), this.t("target"))}${this.pumpFact("buffer_pump", this.t("buffer_pump"))}</section>`);
     }
-    if (this.has("dhw_temp", "dhw_pump")) {
+    for (const tank of tanksOf(this._keys)) {
+      const pumpKey = tankKey(tank, "pump");
+      const id = `dhw${tank}`;
       const sign = `<path class="sign" transform="translate(37 28) scale(1.5)" d="${DROP}"/>`;
-      columns.push(`<section data-key="dhw"><h3>${esc(this.t("storage_dhw"))}</h3>${this.tank("dhw", [["", this.read("dhw_temp")]], this.pump("dhw_pump"), sign)}${this.pumpFact("dhw_pump", this.t("dhw_pump"))}</section>`);
+      columns.push(`<section data-key="${id}"><h3>${esc(this.tankName(tank, "storage_dhw"))}</h3>${this.tank(id, [["", this.read(tankKey(tank, "temp"))]], this.pump(pumpKey), sign)}${this.pumpFact(pumpKey, this.t("dhw_pump"))}</section>`);
     }
     return `${header}${columns.length ? `<div class="columns">${columns.join("")}</div>` : this.message("tank", this.t("no_storage"))}`;
   }
 
   static styles = `
-    .columns { display: flex; justify-content: center; gap: 18px; margin-top: 14px; }
-    section { flex: 1 1 0; min-width: 0; max-width: 260px; }
+    .columns { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; margin-top: 14px; }
+    section { flex: 1 1 116px; min-width: 0; max-width: 260px; }
     h3 { margin: 0 0 8px; text-align: center; font-size: .9rem; font-weight: 600; color: var(--secondary-text-color); overflow-wrap: break-word; }
     .tank { width: 100%; max-width: 132px; margin: 0 auto 10px; }
     .tank .tank-number { font-size: 17px; }
@@ -1789,7 +1816,7 @@ class HargassnerCardEditor extends HTMLElement {
 // Dashboard strategy
 // ---------------------------------------------------------------------------
 
-const STORAGE_KEYS = ["buffer_temp_top", "buffer_temp_mid", "buffer_temp_bot", "buffer_fill", "buffer_setpoint", "buffer_pump", "dhw_temp", "dhw_pump"];
+const STORAGE_KEYS = ["buffer_temp_top", "buffer_temp_mid", "buffer_temp_bot", "buffer_fill", "buffer_setpoint", "buffer_pump", ...TANKS.flatMap((tank) => [tankKey(tank, "temp"), tankKey(tank, "pump")])];
 const PELLET_KEYS = ["pellet_silo", "pellet_consumption_total", "pellet_energy_total"];
 const DETAIL_GROUPS = [
   ["boiler", ["state", "error_status", "error_number", "output", "boiler_temp", "boiler_setpoint", "return_temp", "flue_temp", "combustion_temp", "o2", "draft_fan"]],
@@ -1849,7 +1876,7 @@ class HargassnerDashboardStrategy extends HTMLElement {
     if (circuitsOf(map).length) sections.push(card("circuits"));
     if (any(PELLET_KEYS)) sections.push(card("pellets", silo));
     for (const [title, keys] of [
-      ["temperatures", ["boiler_temp", "buffer_temp_top", "buffer_temp_bot", "dhw_temp", "outdoor_temp"]],
+      ["temperatures", ["boiler_temp", "buffer_temp_top", "buffer_temp_bot", ...TANKS.map((tank) => tankKey(tank, "temp")), "outdoor_temp"]],
       ["operation", ["state", "error_status", "output"]],
     ]) {
       const entities = this._rows(hass, map, keys);
@@ -1900,8 +1927,8 @@ const CARDS = [
     "hargassner-storage-card",
     HargassnerStorageCard,
     { en: "Hargassner buffer & hot water", de: "Hargassner Puffer & Warmwasser" },
-    { en: "Temperature layers of the buffer, hot water tank and their pumps.", de: "Temperaturschichten im Puffer, Warmwasser und ihre Pumpen." },
-    STORAGE_KEYS,
+    { en: "Temperature layers of the buffer, hot water tanks and their pumps.", de: "Temperaturschichten im Puffer, Warmwasser und ihre Pumpen." },
+    [...STORAGE_KEYS, "dhw_n_temp", "dhw_n_pump"],
   ],
   [
     "hargassner-circuits-card",

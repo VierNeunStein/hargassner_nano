@@ -12,6 +12,7 @@ Everything in `custom_components/hargassner_nano`:
 |---|---|
 | `client.py` | Reads a line from the boiler. Never sends anything. |
 | `layout.py` | Parses `DAQPRJ` definitions, decodes lines, detects the layout of a line. |
+| `fitting.py` | Fits a pasted definition to a line with values the definition does not list. |
 | `layout_data.py` | The built-in `DAQPRJ` definitions. |
 | `model.py` | Which entities exist for a layout and how their values are derived. |
 | `texts.py` | Fault texts and the value preview of the setup dialog. |
@@ -25,7 +26,9 @@ without it.
 
 1. Add an entry to `BUILTIN_LAYOUTS` in `layout_data.py`: a key, a title that ends
    with `(N values)` and the `DAQPRJ` block exactly as the boiler wrote it. `N` is the
-   number of analog channels plus the number of status words.
+   number of analog channels plus the number of status words. If the boiler sends more
+   values than its block describes, add channels called `dummy1`, `dummy2`, ... where they
+   belong and say so in a comment. `tools/capture.py --daqprj` shows where they are.
 2. Add the key and `N` to `VALUE_COUNTS` in `tests/test_layout.py`.
 3. Add a row to the tables in `README.md` and `README.de.md`.
 

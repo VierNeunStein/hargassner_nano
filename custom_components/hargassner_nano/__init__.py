@@ -32,7 +32,7 @@ from .const import (
 )
 from .coordinator import HargassnerConfigEntry, HargassnerCoordinator, address_issue_id, layout_issue_id
 from .layout import Layout, LayoutError, builtin_layouts, detect_layout, parse_daqprj
-from .model import entity_keys
+from .model import entity_keys, promoted_raw_keys
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -62,6 +62,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HargassnerConfigEntry) -
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
 
+    _async_keep_promoted_entities(hass, entry, layout)
     _async_remove_stale_entities(hass, entry, layout)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     # No update listener: the options flow and the reconfigure flow reload the entry
@@ -152,6 +153,24 @@ async def _async_get_layout(hass: HomeAssistant, entry: HargassnerConfigEntry, h
     _LOGGER.info("Detected layout '%s' for %s", layout.title, entry.title)
     hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_LAYOUT: layout.key})
     return layout
+
+
+@callback
+def _async_keep_promoted_entities(hass: HomeAssistant, entry: HargassnerConfigEntry, layout: Layout) -> None:
+    """Let raw entities in use continue as the regular entity that replaces them.
+
+    They keep their entity id and history. Raw entities nobody enabled are not worth it:
+    they would stay disabled, while the regular entity is enabled if the part is installed.
+    """
+    registry = er.async_get(hass)
+    prefix = f"{entry.entry_id}_"
+    for platform, keys in zip((Platform.SENSOR, Platform.BINARY_SENSOR), promoted_raw_keys(layout), strict=True):
+        for raw_key, key in keys.items():
+            entity_id = registry.async_get_entity_id(platform, DOMAIN, prefix + raw_key)
+            if entity_id is None or registry.async_get_entity_id(platform, DOMAIN, prefix + key) is not None:
+                continue
+            if registry.async_get(entity_id).disabled_by is not er.RegistryEntryDisabler.INTEGRATION:
+                registry.async_update_entity(entity_id, new_unique_id=prefix + key)
 
 
 @callback

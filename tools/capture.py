@@ -38,12 +38,13 @@ def _register_package() -> None:
 _register_package()
 
 from custom_components.hargassner_nano.client import HargassnerError, async_read_telegram  # noqa: E402
+from custom_components.hargassner_nano.fitting import fit_daqprj, undescribed_values  # noqa: E402
 from custom_components.hargassner_nano.layout import (  # noqa: E402
     Layout,
     LayoutError,
     extract_daqprj,
     matching_layouts,
-    parse_custom_daqprj,
+    repair_characters,
 )
 from custom_components.hargassner_nano.texts import preview_lines  # noqa: E402
 
@@ -52,7 +53,7 @@ def _read_definition(path: Path) -> str:
     raw = path.read_bytes()
     for encoding in ("utf-8", "cp1252"):
         try:
-            return extract_daqprj(raw.decode(encoding))
+            return repair_characters(extract_daqprj(raw.decode(encoding)))
         except UnicodeDecodeError:
             continue
     return extract_daqprj(raw.decode("latin-1"))
@@ -91,12 +92,15 @@ async def _main(args: argparse.Namespace) -> int:
 
     if args.daqprj:
         try:
-            layout = parse_custom_daqprj(_read_definition(Path(args.daqprj)), values, title=Path(args.daqprj).name)
+            original = _read_definition(Path(args.daqprj))
+            layout, definition = fit_daqprj(original, values, title=Path(args.daqprj).name)
         except LayoutError as err:
             print(f"The definition in {args.daqprj} does not fit: {err}")
             return 1
         problems = [problem for line in lines for problem in layout.check(line)]
         print(f"Definition {args.daqprj}: {len(layout.analog)} analog values, {layout.digital_words} status words")
+        if count := undescribed_values(original, definition):
+            print(f"    {count} values are not described; see the channels called 'unused' with --all")
         for problem in problems[:10]:
             print(f"    format problem: {problem}")
         _show(layout, values, everything=args.all)

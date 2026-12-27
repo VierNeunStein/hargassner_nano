@@ -28,8 +28,11 @@ _CHANNEL = re.compile(r"<CHANNEL\b([^>]*)>", re.IGNORECASE | re.DOTALL)
 _ATTRIBUTE = re.compile(r"([A-Za-z_][\w.-]*)\s*=\s*([\"'])(.*?)\2", re.DOTALL)
 _NUMBER = re.compile(r"-?\d+(?:\.(\d+))?")
 _HEX = re.compile(r"[0-9A-Fa-f]{1,16}")
+_DEGREES = re.compile(r"[^A-Za-z0-9\s%/]{1,2}C")
 _UMLAUT = re.compile(r"[äöüÄÖÜß]")
 _TRANSLITERATE = str.maketrans({"ä": "a", "ö": "o", "ü": "u", "ß": "ss"})
+# Wrong character sets a DAQ file is opened with: (shown as, really written as)
+_CHARACTER_SETS = (("cp1252", "utf-8"), ("mac_roman", "cp1252"), ("cp850", "cp1252"), ("cp437", "cp1252"))
 _PLACEHOLDER_PREFIXES = ("dummy", "reserved", "unused")
 
 
@@ -189,9 +192,20 @@ class Layout:
                     f"{channel.name} (value {channel.index + 1}): '{text}' does not have {channel.decimals} decimals"
                 )
         for position in range(len(self.analog), len(values)):
-            if _HEX.fullmatch(values[position]) is None:
+            if not is_status_word(values[position]):
                 problems.append(f"status word (value {position + 1}): '{values[position]}' is not hexadecimal")
         return problems
+
+
+def is_status_word(text: str) -> bool:
+    """Return True if a value can be a status word (hexadecimal, no decimals)."""
+    return _HEX.fullmatch(text) is not None
+
+
+def count_decimals(text: str) -> int | None:
+    """Return the number of decimals of a value, or None if it is not a number."""
+    match = _NUMBER.fullmatch(text)
+    return None if match is None else len(match.group(1) or "")
 
 
 def _to_number(text: str) -> float | int | None:
@@ -206,9 +220,15 @@ def _attributes(tag_body: str) -> dict[str, str]:
     return {name.lower(): unescape(value).strip() for name, _, value in _ATTRIBUTE.findall(tag_body)}
 
 
-def _section(text: str, name: str) -> str | None:
+def extract_section(text: str, name: str) -> str | None:
+    """Return the content of a section of a definition, e.g. ``ANALOG``."""
     match = re.search(_SECTION.format(name), text, re.IGNORECASE | re.DOTALL)
     return match.group(1) if match else None
+
+
+def _unit(text: str) -> str | None:
+    # "°" is the only character of a unit that a wrong character set can damage.
+    return "°C" if _DEGREES.fullmatch(text) else text or None
 
 
 def _unique_key(name: str, fallback: str, used: set[str]) -> str:
@@ -231,7 +251,7 @@ def parse_daqprj(text: str, *, key: str, title: str, digital_words: int | None =
     if len(text) > MAX_DAQPRJ_LENGTH:
         raise LayoutError("too_long", f"{len(text)} characters")
 
-    analog_section = _section(text, "ANALOG")
+    analog_section = extract_section(text, "ANALOG")
     if analog_section is None:
         raise LayoutError("no_analog_section")
 
@@ -264,7 +284,7 @@ def parse_daqprj(text: str, *, key: str, title: str, digital_words: int | None =
                 index=index,
                 name=name,
                 key=_unique_key(name, f"analog_{index}", used),
-                unit=attributes.get("unit") or None,
+                unit=_unit(attributes.get("unit", "")),
                 decimals=decimals,
             )
         )
@@ -272,7 +292,7 @@ def parse_daqprj(text: str, *, key: str, title: str, digital_words: int | None =
     used = set()
     digital: list[DigitalChannel] = []
     seen_bits: set[tuple[int, int]] = set()
-    for body in _CHANNEL.findall(_section(text, "DIGITAL") or ""):
+    for body in _CHANNEL.findall(extract_section(text, "DIGITAL") or ""):
         attributes = _attributes(body)
         try:
             word, bit = int(attributes["id"]), int(attributes["bit"])
@@ -314,6 +334,26 @@ def parse_custom_daqprj(text: str, values: tuple[str, ...] | list[str], *, title
         f"definition has {len(layout.analog)} analog values and {layout.digital_words} status words, "
         f"the boiler sends {len(values)} values",
     )
+
+
+def repair_characters(text: str) -> str:
+    """Undo the damage of a DAQ file that was opened with the wrong character set.
+
+    The boiler writes Windows characters. A Mac shows "°C" as "∞C" and "Störung" as
+    "Stˆrung", other programs have their own variants. The unit "°C", which every
+    definition contains, shows which one it was. Text that cannot be repaired is returned
+    as it is; the channels are found nevertheless, see ``Layout.find_analog``.
+    """
+    if "°C" in text and "Â°C" not in text:
+        return text
+    for shown_as, written_as in _CHARACTER_SETS:
+        try:
+            repaired = text.encode(shown_as).decode(written_as)
+        except UnicodeError:
+            continue
+        if "°C" in repaired and "Â°C" not in repaired:
+            return repaired
+    return text
 
 
 def extract_daqprj(text: str) -> str:

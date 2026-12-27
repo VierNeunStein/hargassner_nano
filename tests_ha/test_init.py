@@ -17,7 +17,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.loader import async_get_integration
 
-from .conftest import HOST, NANO2_VALUES, PORT, TITLE, FakeBoiler, setup_entry
+from .conftest import HOST, NANO2_VALUES, NANO4_VALUES, PORT, TITLE, FakeBoiler, setup_entry
 
 
 def _entity_id(entity_registry: er.EntityRegistry, entry: MockConfigEntry, platform: str, key: str) -> str | None:
@@ -31,7 +31,7 @@ async def test_setup_and_unload(
     await setup_entry(hass, entry)
     assert entry.state is ConfigEntryState.LOADED
     assert boiler.reads == [(HOST, PORT, 124)]
-    assert len(er.async_entries_for_config_entry(entity_registry, entry.entry_id)) == 44
+    assert len(er.async_entries_for_config_entry(entity_registry, entry.entry_id)) == 48
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
@@ -141,6 +141,34 @@ async def test_stale_entities_are_removed(
 
     assert entity_registry.async_get(stale.entity_id) is None
     assert entity_registry.async_get(kept.entity_id) is not None
+
+
+async def test_raw_entities_become_regular_ones(
+    hass: HomeAssistant, boiler: FakeBoiler, entry: MockConfigEntry, entity_registry: er.EntityRegistry
+) -> None:
+    """An enabled raw entity keeps its entity id when its channel gets an entity of its own."""
+    boiler.values = NANO4_VALUES
+    entry = MockConfigEntry(domain=DOMAIN, title="x", data={**entry.data, CONF_LAYOUT: "nano4_v14_1_q"})
+    entry.add_to_hass(hass)
+
+    def add(platform: str, key: str, **kwargs: object) -> er.RegistryEntry:
+        return entity_registry.async_get_or_create(
+            platform, DOMAIN, f"{entry.entry_id}_{key}", config_entry=entry, **kwargs
+        )
+
+    used = add("sensor", "raw_tb2", suggested_object_id="my_tank")
+    pump = add("binary_sensor", "raw_bp2", suggested_object_id="my_pump")
+    unused = add("sensor", "raw_tb3", disabled_by=er.RegistryEntryDisabler.INTEGRATION)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entity_registry.async_get(used.entity_id).unique_id == f"{entry.entry_id}_dhw2_temp"
+    assert hass.states.get("sensor.my_tank").state == "42.5"
+    assert entity_registry.async_get(pump.entity_id).unique_id == f"{entry.entry_id}_dhw2_pump"
+    assert hass.states.get("binary_sensor.my_pump").state == "off"
+    # Never enabled: replaced by the regular entity, which is enabled.
+    assert entity_registry.async_get(unused.entity_id) is None
+    assert hass.states.get(_entity_id(entity_registry, entry, "sensor", "dhw3_temp")).state == "47.4"
 
 
 async def test_changed_format_raises_repair_issue(

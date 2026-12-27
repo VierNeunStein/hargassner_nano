@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+from unittest.mock import patch
+
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -16,12 +19,14 @@ from custom_components.hargassner_nano.const import (
     LAYOUT_CUSTOM,
 )
 from custom_components.hargassner_nano.layout import builtin_layouts, matching_layouts
+from custom_components.hargassner_nano.layout_data import BUILTIN_LAYOUTS
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT, CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
+from homeassistant.helpers import entity_registry as er
 
-from .conftest import HOST, NANO2_VALUES, PORT, FakeBoiler, setup_entry
+from .conftest import HOST, NANO2_VALUES, NANO4_VALUES, PORT, FakeBoiler, setup_entry
 
 USER_INPUT = {CONF_NAME: "Heizung", CONF_HOST: HOST, CONF_PORT: PORT}
 
@@ -38,6 +43,23 @@ CUSTOM_DAQPRJ = (
     '<CHANNEL id="0" bit="0" name="Störung"/>'
     "</DIGITAL></DAQPRJ>"
 )
+
+
+# The Nano.4 of issue #4: with the three values its own description does not list, ...
+NANO4_COMPLETE = BUILTIN_LAYOUTS["nano4_v14_1_q"][1].strip()
+
+
+def _nano4_original() -> str:
+    """... and as the boiler writes it to the SD card, without them."""
+    lines = [line for line in NANO4_COMPLETE.splitlines() if 'name="dummy' not in line]
+    number = 0
+    for index, line in enumerate(lines):
+        if line == "</ANALOG>":
+            break
+        if line.startswith("<CHANNEL"):
+            lines[index] = re.sub(r'id="\d+"', f'id="{number}"', line)
+            number += 1
+    return "\n".join(lines)
 
 
 async def _start(hass: HomeAssistant, user_input: dict = USER_INPUT) -> dict:
@@ -165,6 +187,106 @@ async def test_user_flow_custom_definition(hass: HomeAssistant, boiler: FakeBoil
     }
     await hass.async_block_till_done()
     assert result["result"].state is ConfigEntryState.LOADED
+
+
+async def test_user_flow_nano4(hass: HomeAssistant, boiler: FakeBoiler) -> None:
+    """The Nano.4 is detected without any description."""
+    boiler.values = NANO4_VALUES
+    result = await _start(hass)
+    assert result["step_id"] == "confirm"
+    assert result["menu_options"] == ["finish", "layout", "custom"]
+    assert result["description_placeholders"]["layout"] == "Nano.4, V14.1HAR.q (177 values)"
+    assert "- Flow heating circuit 3: 44.8 °C" in result["description_placeholders"]["preview"]
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "finish"})
+    assert result["data"] == {CONF_HOST: HOST, CONF_PORT: PORT, CONF_LAYOUT: "nano4_v14_1_q"}
+    await hass.async_block_till_done()
+    assert result["result"].state is ConfigEntryState.LOADED
+    assert hass.states.get("sensor.heizung_heating_circuit_3_flow_temperature").state == "44.8"
+    assert hass.states.get("binary_sensor.heizung_heating_circuit_3_pump").state == "on"
+    assert hass.states.get("sensor.heizung_pellet_consumption").state == "7072"
+    assert hass.states.get("sensor.heizung_hot_water_tank_2_temperature").state == "42.5"
+    assert hass.states.get("sensor.heizung_hot_water_tank_3_temperature").state == "47.4"
+    assert hass.states.get("binary_sensor.heizung_hot_water_tank_2_charging_pump").state == "off"
+    assert hass.states.get("sensor.heizung_hot_water_tank_temperature") is None
+
+
+async def test_user_flow_incomplete_definition(hass: HomeAssistant, boiler: FakeBoiler) -> None:
+    """A firmware that is not built in and does not describe all of its values.
+
+    The block is pasted as in issue #4: copied on a Mac, which damages the umlauts.
+    """
+    boiler.values = NANO4_VALUES
+    with patch("custom_components.hargassner_nano.config_flow.matching_layouts", return_value=[]):
+        result = await _start(hass)
+    assert result["step_id"] == "custom"
+    damaged = _nano4_original().encode("cp1252").decode("mac_roman")
+    assert "∞C" in damaged
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_CUSTOM_DAQPRJ: damaged})
+    assert result["type"] is FlowResultType.MENU
+    preview = result["description_placeholders"]["preview"]
+    assert "- Flow heating circuit 3: 44.8 °C" in preview
+    assert "- 3 values are not described by the boiler itself" in preview
+
+    # The fitted definition can be corrected by hand.
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "custom"})
+    assert result["type"] is FlowResultType.FORM
+    (field,) = result["data_schema"].schema
+    fitted = field.description["suggested_value"]
+    assert 'name="unused 60"' in fitted
+    assert "Störungs Nr" in fitted
+    edited = fitted.replace('name="unused 60"', 'name="Programm HKM1"')
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_CUSTOM_DAQPRJ: edited})
+    assert "not described" not in result["description_placeholders"]["preview"]
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "finish"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_CUSTOM_DAQPRJ] == edited
+    assert result["data"][CONF_DIGITAL_WORDS] == 8
+    await hass.async_block_till_done()
+    assert result["result"].state is ConfigEntryState.LOADED
+    assert hass.states.get("sensor.heizung_heating_circuit_3_flow_temperature").state == "44.8"
+    assert hass.states.get("binary_sensor.heizung_heating_circuit_3_pump").state == "on"
+
+
+async def test_custom_nano4_definition_to_builtin(hass: HomeAssistant, boiler: FakeBoiler) -> None:
+    """An entry with a definition completed by hand keeps working and can change to the built-in layout."""
+    boiler.values = NANO4_VALUES
+    by_hand = NANO4_COMPLETE.replace('name="dummy', 'name="Reserve')
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Heizung",
+        unique_id=f"{HOST}:{PORT}",
+        data={
+            CONF_HOST: HOST,
+            CONF_PORT: PORT,
+            CONF_LAYOUT: LAYOUT_CUSTOM,
+            CONF_CUSTOM_DAQPRJ: by_hand,
+            CONF_DIGITAL_WORDS: 8,
+        },
+    )
+    await setup_entry(hass, entry)
+    assert entry.state is ConfigEntryState.LOADED
+    registry = er.async_get(hass)
+    before = {item.unique_id: item.entity_id for item in er.async_entries_for_config_entry(registry, entry.entry_id)}
+
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_HOST: HOST, CONF_PORT: PORT})
+    assert result["description_placeholders"]["layout"] == "Nano.4, V14.1HAR.q (177 values)"
+    # The definition in use is offered for editing.
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "custom"})
+    (field,) = result["data_schema"].schema
+    assert field.description["suggested_value"] == by_hand
+    hass.config_entries.flow.async_abort(result["flow_id"])
+
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_HOST: HOST, CONF_PORT: PORT})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "finish"})
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert entry.data == {CONF_HOST: HOST, CONF_PORT: PORT, CONF_LAYOUT: "nano4_v14_1_q"}
+    after = {item.unique_id: item.entity_id for item in er.async_entries_for_config_entry(registry, entry.entry_id)}
+    assert after == before
 
 
 async def test_reconfigure(hass: HomeAssistant, boiler: FakeBoiler, entry: MockConfigEntry) -> None:

@@ -16,7 +16,7 @@ from custom_components.hargassner_nano.layout import (
 )
 from custom_components.hargassner_nano.layout_data import BUILTIN_LAYOUTS
 
-from .telegrams import NANO2_LINES
+from .telegrams import NANO2_LINES, NANO4_LINE
 
 SMALL = """
 <DAQPRJ><ANALOG>
@@ -33,6 +33,7 @@ SMALL = """
 # refer to layouts by key, so a changed count would break existing installations.
 VALUE_COUNTS = {
     "nano2_124": 124,
+    "nano4_v14_1_q": 177,
     "nano2_v14_1_q1": 120,
     "nano_pk_plus_v14_1_q": 121,
     "pk_v14_1_q1_tra_first": 121,
@@ -219,6 +220,22 @@ class DetectionTest(unittest.TestCase):
             self.assertIsNotNone(layout)
             self.assertEqual(layout.key, "nano2_124")
             self.assertEqual(layout.check(values(line)), [])
+
+    def test_recorded_line_is_detected_as_nano4(self) -> None:
+        line = values(NANO4_LINE)
+        layout = detect_layout(line)
+        self.assertIsNotNone(layout)
+        self.assertEqual(layout.key, "nano4_v14_1_q")
+        telegram = layout.decode(line)
+        expected = {
+            "TK": 71.5, "TPo": 70.0, "Lagerstand": 4325, "Verbrauchszähler": 7072, "Taus": 8.8, "TVL_A": -20.0,
+            "TVL_1": 120.0, "TVL_3": 44.8, "TVLs_3": 45, "TVL_B": -20.0, "TB1": 120.0, "TB2": 42.5, "TB3": 47.4,
+            "TBB": -20.0, "TPO_ZusPuf1": 120.0, "eCleaner Temp": 23.0, "Wasserdruck": 0.0,
+        }  # fmt: skip
+        for name, value in expected.items():
+            self.assertEqual(telegram.analog[layout.find_analog(name).key], value, name)
+        pumps = {name: telegram.digital[layout.find_digital(name).key] for name in ("HKP1", "HKP2", "HKP3", "Störung")}
+        self.assertEqual(pumps, {"HKP1": False, "HKP2": False, "HKP3": True, "Störung": False})
 
     def test_unknown_length_is_not_detected(self) -> None:
         self.assertIsNone(detect_layout(("1", "2", "3")))

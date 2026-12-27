@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Generator
 import importlib.util
 from pathlib import Path
+from types import ModuleType
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -26,17 +27,18 @@ PORT = 23
 TITLE = "Hargassner"
 
 
-def _recorded_lines() -> tuple[str, ...]:
+def _recorded_lines() -> ModuleType:
     # Loaded by path: importing the ``tests`` package would register a stub of the
     # integration that hides its real ``__init__`` from Home Assistant.
     path = Path(__file__).resolve().parents[1] / "tests" / "telegrams.py"
     spec = importlib.util.spec_from_file_location("_recorded_telegrams", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.NANO2_LINES
+    return module
 
 
-NANO2_VALUES: tuple[str, ...] = tuple(_recorded_lines()[0].split()[1:])
+NANO2_VALUES: tuple[str, ...] = tuple(_recorded_lines().NANO2_LINES[0].split()[1:])
+NANO4_VALUES: tuple[str, ...] = tuple(_recorded_lines().NANO4_LINE.split()[1:])
 
 
 class FakeBoiler:

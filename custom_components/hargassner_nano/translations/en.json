@@ -31,7 +31,7 @@
       },
       "custom": {
         "title": "Use the boiler's own description",
-        "description": "The boiler sends {count} values per line. To tell the integration what they mean, you can use the description the boiler writes itself:\n\n1. Enable logging to the SD card on the touch display and insert an SD card for a few minutes.\n2. Open the file `{file}` from the card in a text editor.\n3. Near the top there is a block that starts with `{tag_open}` and ends with `{tag_close}`. Copy the whole block and paste it below.",
+        "description": "The boiler sends {count} values per line. To tell the integration what they mean, you can use the description the boiler writes itself:\n\n1. Enable logging to the SD card on the touch display and insert an SD card for a few minutes.\n2. Open the file `{file}` from the card in a text editor.\n3. Near the top there is a block that starts with `{tag_open}` and ends with `{tag_close}`. Copy the whole block and paste it below.\n\nIf the boiler sends a few more values than the block describes, their places are detected automatically. You can also edit the block by hand.",
         "data": {
           "custom_daqprj": "DAQPRJ block"
         }
@@ -50,7 +50,7 @@
       "cannot_connect": "No connection. Check the address and that the boiler is switched on and reachable in your network.",
       "no_telegram": "The device answers, but does not send Hargassner data. Check the address and the port.",
       "invalid_daqprj": "This is not a usable DAQPRJ block. Copy everything from the opening to the closing DAQPRJ tag.",
-      "count_mismatch": "The block describes a different number of values than the boiler sends ({count}). It probably comes from another firmware version."
+      "count_mismatch": "The block describes a different number of values than the boiler sends ({count}). It probably comes from another firmware version. If it is from this boiler, the places of the missing values could not be detected with certainty: add a channel called unused for each of them by hand, as described in the README."
     },
     "abort": {
       "already_configured": "This boiler is already set up.",
@@ -153,6 +153,9 @@
       "dhw_temp": {
         "name": "Hot water tank temperature"
       },
+      "dhw_n_temp": {
+        "name": "Hot water tank {circuit} temperature"
+      },
       "pellet_silo": {
         "name": "Pellet stock"
       },
@@ -200,6 +203,9 @@
       },
       "dhw_pump": {
         "name": "Hot water charging pump"
+      },
+      "dhw_n_pump": {
+        "name": "Hot water tank {circuit} charging pump"
       },
       "hc_pump": {
         "name": "Heating circuit {circuit} pump"

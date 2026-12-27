@@ -4,7 +4,8 @@ Setup: address -> the integration reads a telegram and looks for the layout that
 -> the user compares a few decoded values with the boiler's display -> done.
 
 If no built-in layout fits, the user pastes the <DAQPRJ> definition from a log file
-the boiler writes to its SD card.
+the boiler writes to its SD card. If the boiler sends values the definition does not list,
+their places are detected; the user can still edit the definition by hand.
 """
 
 from __future__ import annotations
@@ -38,15 +39,16 @@ from .const import (
     MIN_SCAN_INTERVAL,
 )
 from .coordinator import HargassnerConfigEntry
+from .fitting import fit_daqprj, undescribed_values
 from .layout import (
     Layout,
     LayoutError,
     builtin_layouts,
     extract_daqprj,
     matching_layouts,
-    parse_custom_daqprj,
+    repair_characters,
 )
-from .texts import preview_lines
+from .texts import preview_lines, undescribed_line
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -84,6 +86,11 @@ OPTIONS_SCHEMA = vol.Schema(
 )
 
 
+def _clean_definition(text: str) -> str:
+    """Cut the definition out of a pasted text and repair its umlauts."""
+    return repair_characters(extract_daqprj(text))
+
+
 class HargassnerConfigFlow(ConfigFlow, domain=DOMAIN):
     """Set up or reconfigure a boiler."""
 
@@ -100,6 +107,8 @@ class HargassnerConfigFlow(ConfigFlow, domain=DOMAIN):
         self._matches: list[tuple[Layout, bool]] = []
         self._layout: Layout | None = None
         self._custom_daqprj: str | None = None
+        # Values the boiler sends but does not describe in the pasted definition
+        self._undescribed = 0
 
     @staticmethod
     @callback
@@ -204,10 +213,10 @@ class HargassnerConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             # A pasted text can be a whole DAQ file; scan it outside the event loop.
-            definition = await self.hass.async_add_executor_job(extract_daqprj, user_input[CONF_CUSTOM_DAQPRJ])
+            pasted = await self.hass.async_add_executor_job(_clean_definition, user_input[CONF_CUSTOM_DAQPRJ])
             try:
-                layout = await self.hass.async_add_executor_job(
-                    partial(parse_custom_daqprj, definition, self._values, title=CUSTOM_LAYOUT_TITLE)
+                layout, definition = await self.hass.async_add_executor_job(
+                    partial(fit_daqprj, pasted, self._values, title=CUSTOM_LAYOUT_TITLE)
                 )
             except LayoutError as err:
                 _LOGGER.debug("DAQPRJ definition rejected: %s", err)
@@ -215,20 +224,33 @@ class HargassnerConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 self._layout = layout
                 self._custom_daqprj = definition
+                self._undescribed = undescribed_values(pasted, definition)
                 return await self.async_step_confirm()
 
+        suggested = user_input
+        if suggested is None and (current := self._current_definition()) is not None:
+            # Offer the definition in use, so single channels can be corrected by hand.
+            suggested = {CONF_CUSTOM_DAQPRJ: current}
         return self.async_show_form(
             step_id="custom",
-            data_schema=self.add_suggested_values_to_schema(CUSTOM_SCHEMA, user_input or {}),
+            data_schema=self.add_suggested_values_to_schema(CUSTOM_SCHEMA, suggested or {}),
             errors=errors,
             description_placeholders={"count": str(len(self._values)), **DAQPRJ_PLACEHOLDERS},
         )
+
+    def _current_definition(self) -> str | None:
+        """Return the custom definition of this flow or of the entry being reconfigured."""
+        if self._custom_daqprj is None and self.source == SOURCE_RECONFIGURE:
+            return self._get_reconfigure_entry().data.get(CONF_CUSTOM_DAQPRJ)
+        return self._custom_daqprj
 
     async def async_step_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show some decoded values so the user can compare them with the display."""
         assert self._layout is not None
         telegram = self._layout.decode(self._values)
         lines = preview_lines(self._layout, telegram, self.hass.config.language)
+        if self._custom_daqprj is not None and self._undescribed:
+            lines.append(undescribed_line(self._undescribed, self.hass.config.language))
         menu_options = ["finish"]
         if self._matches:
             menu_options.append("layout")

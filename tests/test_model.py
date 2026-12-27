@@ -21,7 +21,7 @@ from custom_components.hargassner_nano.model import (
 )
 from custom_components.hargassner_nano.texts import ERROR_TEXTS, error_text, preview_lines, state_text
 
-from .telegrams import NANO2_LINES
+from .telegrams import NANO2_LINES, NANO4_LINE
 
 # Entity keys of version 1.1.0. They are part of the unique ids and must never change.
 V1_SENSORS = {
@@ -142,6 +142,23 @@ class ValueTest(unittest.TestCase):
         for key in ("buffer_temp_mid", "hc2_flow_temp", "hc2_flow_setpoint", "hc2_pump", "hca_pump", "draft_fan",
                     "hc1_room_temp", "outdoor_temp_avg"):  # fmt: skip
             self.assertFalse(enabled[key], key)
+
+    def test_hot_water_tanks(self) -> None:
+        layout = builtin_layouts()["nano4_v14_1_q"]
+        data = layout.decode(NANO4_LINE.split()[1:])
+        sensors = {item.spec.key: item for item in resolve_sensors(layout)}
+        pumps = {item.spec.key: item for item in resolve_binary_sensors(layout)}
+        values = {"dhwa": None, "dhw": None, "dhw2": 42.5, "dhw3": 47.4, "dhwb": None}
+        for tank, value in values.items():
+            sensor, pump = sensors[f"{tank}_temp"], pumps[f"{tank}_pump"]
+            self.assertEqual(sensor_value(sensor.spec, sensor.channel, data), value, tank)
+            self.assertIs(binary_value(pump, layout, data), False, tank)
+            for item in (sensor, pump):
+                self.assertEqual(enabled_by_default(item.spec, layout, data), value is not None, tank)
+        # A pump bit without a probe in the layout is not offered.
+        keys = {item.spec.key for item in resolve_binary_sensors(nano2())}
+        self.assertNotIn("dhw2_pump", keys)
+        self.assertIn("dhwa_pump", keys)
 
     def test_entity_keys(self) -> None:
         layout = nano2()

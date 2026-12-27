@@ -1,7 +1,7 @@
 /*
  * Test page of the dashboard cards: simulates the parts of Home Assistant the cards use.
  *
- * All values are invented. Without options the page shows the cards; with ?check it goes
+ * All values are invented, except in the scenario nano4. Without options the page shows the cards; with ?check it goes
  * through all states, widths and languages and reports what is wrong to the server.
  * Options: scenario, lang, theme, width and card (comma-separated), silo, bare (no menus).
  */
@@ -74,6 +74,11 @@ const SCENARIOS = {
     ...circuit("a", 60.2, "on"), ...circuit("3", 28.8, "off"), ...circuit("4", null, null),
     ...circuit("5", 45.5, "on"), ...circuit("6", 38, "off"), ...circuit("b", 55.5, "on"),
   },
+  all_tanks: {
+    dhwa_temp: 48.8, dhwa_pump: "on", dhw2_temp: 42.5, dhw2_pump: "off", dhw3_temp: 47.4, dhw3_pump: "on",
+    dhwb_temp: null, dhwb_pump: null,
+  },
+  other_tank: { ...without(/^dhw/), dhw2_temp: 42.5, dhw2_pump: "on" },
   four_circuits: { ...circuit("3", 28.8, "off"), ...circuit("4", 35.1, "on") },
   wide_values: {
     outdoor_temp: -21.8, output: 100, flue_temp: 1188.8, boiler_temp: 100.5, o2: 20.9,
@@ -82,6 +87,16 @@ const SCENARIOS = {
   low_stock: { pellet_silo: 310 },
   no_statistics: { statistics: false },
   fahrenheit: { fahrenheit: true },
+  // The Nano.4 of issue #4: the entities that are enabled for it, with the values it sent.
+  nano4: {
+    ...without(/./),
+    state: "off", error_number: "no_fault", output: 0, o2: 20.9, boiler_temp: 71.5, boiler_setpoint: 0,
+    return_temp: 69.3, flue_temp: 81.6, combustion_temp: 113.0, outdoor_temp: 8.8, buffer_temp_top: 70.0,
+    buffer_temp_mid: 69.4, buffer_temp_bot: 66.9, buffer_fill: 100, dhw2_temp: 42.5, dhw3_temp: 47.4,
+    pellet_silo: 4325, pellet_consumption_total: 7072, hc3_flow_temp: 44.8, hc3_flow_setpoint: 45,
+    hc5_flow_temp: 33.6, hc5_flow_setpoint: 0, error_status: "off", buffer_pump: "off", dhw2_pump: "off",
+    dhw3_pump: "off", hk1_pump: "off", hc3_pump: "on", hc5_pump: "off", pellet_energy_total: 33946,
+  },
 };
 
 const BOILER = "b01";
@@ -374,6 +389,33 @@ async function checkRefused() {
   for (const text of problems.keys()) if (text.startsWith("console.debug") && text.includes("refused")) problems.delete(text);
 }
 
+/** Every hot water tank is shown, also if tank 1 is missing or the registry cannot be read. */
+async function checkTanks() {
+  current = "checkTanks";
+  // Own devices: the cards remember the entities of a device.
+  const plant = (scenario, device) => {
+    const hass = makeHass({ scenario, prefix: device });
+    for (const entity of Object.values(hass.entities)) entity.device_id = device;
+    return hass;
+  };
+  const one = mount("storage", plant("other_tank", "t1"), 400);
+  const both = plant("nano4", "t2");
+  const nano4 = ["system", "storage"].map((type) => mount(type, both, 400));
+  const all = mount("system", plant("all_tanks", "t3"), 760);
+  const refused = { ...plant("all_tanks", "t4"), callWS: () => Promise.reject(new Error("refused")) };
+  const guessed = mount("storage", refused, 760);
+  await settled();
+  expect(textOf(one).includes("42,5") && !textOf(one).includes("Boiler 2"), `single tank: ${textOf(one)}`);
+  for (const card of nano4) {
+    for (const text of ["Boiler 2", "42,5", "Boiler 3", "47,4"]) expect(textOf(card).includes(text), `"${text}" is missing: ${textOf(card)}`);
+    expect(!textOf(card).includes("Boiler 1"), "tank 1 is shown but not installed");
+  }
+  expect(textOf(all).includes("+2 Warmwasser"), "tanks that are not drawn are not mentioned");
+  expect(rootOf(guessed).querySelectorAll("section").length === 6, "tanks are not recognised by their names");
+  main.replaceChildren();
+  for (const text of problems.keys()) if (text.startsWith("console.debug") && text.includes("refused")) problems.delete(text);
+}
+
 async function checkStrategy() {
   const strategy = customElements.get("ll-strategy-dashboard-hargassner-dashboard");
   const native = new Set(["history-graph", "statistics-graph", "entities"]);
@@ -444,7 +486,7 @@ async function runChecks() {
   const canvas = document.createElement("canvas").getContext("2d");
   const measure = (font) => ((canvas.font = `14px ${font}`), canvas.measureText("Heizkreis 1 Rücklauf").width);
   expect(measure("Roboto, monospace") !== measure("monospace"), "the font Roboto is missing, so widths cannot be checked");
-  for (const check of [checkRegistry, checkBehaviour, checkRefused, checkStrategy, checkEditor, checkAll]) {
+  for (const check of [checkRegistry, checkBehaviour, checkRefused, checkTanks, checkStrategy, checkEditor, checkAll]) {
     current = check.name;
     await check().catch((err) => report(`${check.name} failed: ${err.stack}`));
   }

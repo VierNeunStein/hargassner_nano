@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.3.0 (2026-12-27)
+
+### Added
+
+- Built-in layout for the Nano.4 with V14.1HAR.q (177 values), detected during setup
+  ([issue #4](https://github.com/VierNeunStein/hargassner_nano/issues/4)). Thanks to Lackii
+  for the data.
+- Entities for the hot water tanks A, 2, 3 and B: temperature and charging pump. They are
+  enabled if the probe is installed and appear on the dashboard by themselves. Until now, only
+  tank 1 was supported. If you had enabled the raw channel of such a tank (`TB2`, `BP2`, ...),
+  its entity keeps its id and history.
+- A pasted `DAQPRJ` block may lack up to eight values that the boiler sends. Their places are
+  detected from the number formats of the line. If a value of an entity would not be certain,
+  the block is rejected as before.
+- *Reconfigure* shows the custom definition in use, so it can be corrected by hand. The README
+  describes how to complete a block.
+- Umlauts and degree signs of a block that was opened with the wrong character set are
+  repaired, for example `∞C` and `Stˆrungs Nr` from a Mac.
+- The value check of the setup also shows the other installed heating circuits and hot water
+  tanks, not only circuit 1 and tank 1.
+
+### Changed
+
+- Optional entities of all other channels show `°C` even if the pasted block contains a damaged
+  degree sign.
+- CI: the Home Assistant tests run again with the version of `habluetooth` they need, and the
+  dashboard cards are also checked with the values of the Nano.4.
+
+Existing entries keep working and all entities keep their ids. An entry with a definition
+that was completed by hand can stay as it is or change to the new layout with *Reconfigure*.
+
 ## 2.2.0 (2026-12-20)
 
 ### Added
