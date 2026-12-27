@@ -143,6 +143,20 @@ class ValueTest(unittest.TestCase):
                     "hc1_room_temp", "outdoor_temp_avg"):  # fmt: skip
             self.assertFalse(enabled[key], key)
 
+    def test_pump_of_circuit_1_without_probe(self) -> None:
+        def enabled(layout, data) -> bool:
+            pump = next(item for item in resolve_binary_sensors(layout) if item.spec.key == "hk1_pump")
+            return enabled_by_default(pump.spec, layout, data)
+
+        # The Nano.4 of issue #4 has the circuits 3 and 5, but no circuit 1.
+        layout = builtin_layouts()["nano4_v14_1_q"]
+        self.assertFalse(enabled(layout, layout.decode(NANO4_LINE.split()[1:])))
+        # A single unmixed circuit has no probe.
+        self.assertTrue(enabled(nano2(), telegram(TVL_1="120.0")))
+        self.assertFalse(enabled(nano2(), telegram(TVL_1="120.0", TVL_2="35.0")))
+        self.assertTrue(enabled(nano2(), telegram(TVL_2="35.0")))
+        self.assertTrue(enabled(nano2(), None))
+
     def test_hot_water_tanks(self) -> None:
         layout = builtin_layouts()["nano4_v14_1_q"]
         data = layout.decode(NANO4_LINE.split()[1:])

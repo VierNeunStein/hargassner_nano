@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.3.1 (2026-12-27)
+
+### Fixed
+
+- The pump of heating circuit 1 is created disabled if circuit 1 has no flow probe but another
+  circuit has one. Until now it was always enabled, so the dashboard showed a circuit 1 that
+  does not exist ([issue #4](https://github.com/VierNeunStein/hargassner_nano/issues/4)).
+  Boilers with a single circuit without a probe keep the pump.
+
+This applies to new entries. An existing entry is not changed: disable the entity *Heating
+circuit 1 pump* if the boiler has no circuit 1.
+
 ## 2.3.0 (2026-12-27)
 
 ### Added

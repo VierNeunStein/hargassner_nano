@@ -30,7 +30,9 @@ pictures show invented values.
 ## Entities
 
 Created when the boiler provides the value. Entities of parts that are not installed
-(second heating circuit, buffer, hot water tank) are created disabled.
+(second heating circuit, buffer, hot water tank) are created disabled. The dashboard only
+shows parts with enabled entities: to hide a part or to add one, disable or enable its
+entities.
 
 | Entity | Notes |
 |---|---|

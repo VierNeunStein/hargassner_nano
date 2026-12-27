@@ -209,6 +209,9 @@ async def test_user_flow_nano4(hass: HomeAssistant, boiler: FakeBoiler) -> None:
     assert hass.states.get("sensor.heizung_hot_water_tank_3_temperature").state == "47.4"
     assert hass.states.get("binary_sensor.heizung_hot_water_tank_2_charging_pump").state == "off"
     assert hass.states.get("sensor.heizung_hot_water_tank_temperature") is None
+    # Circuit 1 does not exist: its pump is created disabled.
+    assert hass.states.get("binary_sensor.heizung_heating_circuit_1_pump") is None
+    assert er.async_get(hass).async_get("binary_sensor.heizung_heating_circuit_1_pump").disabled_by is not None
 
 
 async def test_user_flow_incomplete_definition(hass: HomeAssistant, boiler: FakeBoiler) -> None:

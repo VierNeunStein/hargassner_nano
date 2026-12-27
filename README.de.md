@@ -33,7 +33,9 @@ Die Integration bringt ein eigenes animiertes Dashboard mit, siehe
 ## Entitäten
 
 Angelegt wird, was die Heizung liefert. Entitäten nicht vorhandener Anlagenteile
-(zweiter Heizkreis, Puffer, Boiler) werden deaktiviert angelegt.
+(zweiter Heizkreis, Puffer, Boiler) werden deaktiviert angelegt. Das Dashboard zeigt nur
+Anlagenteile mit aktivierten Entitäten: Um einen Teil auszublenden oder hinzuzufügen,
+deaktivierst oder aktivierst du seine Entitäten.
 
 | Entität | Hinweis |
 |---|---|

@@ -94,6 +94,10 @@ class BinarySpec:
     translation_key: str = ""
     enabled: bool = True
     presence: tuple[str, ...] = ()
+    # Only for a part that can exist without a probe: its own probe, and those of the parts
+    # that make it unlikely to exist if one of them is installed and its own is not.
+    own_probe: str | None = None
+    other_probes: tuple[str, ...] = ()
     # Number of the heating circuit or hot water tank, for the entity name.
     circuit: str | None = None
 
@@ -214,8 +218,11 @@ BINARY_SENSORS: tuple[BinarySpec, ...] = (
             BinaryKind.RUNNING,
             (f"HKP{circuit}",),
             translation_key="hc_pump",
-            # Circuit 1 exists on practically every boiler, also without a flow probe.
+            # Circuit 1 can be an unmixed one without a flow probe. It is taken as installed
+            # unless the boiler has other circuits instead.
             presence=() if circuit == "1" else (f"TVL_{circuit}",),
+            own_probe="TVL_1" if circuit == "1" else None,
+            other_probes=tuple(f"TVL_{other}" for other in CIRCUITS if other != "1") if circuit == "1" else (),
             circuit=circuit,
         )
         for circuit in CIRCUITS
@@ -355,6 +362,11 @@ def binary_value(item: ResolvedBinary, layout: Layout, telegram: Telegram) -> bo
     return state
 
 
+def _probe_connected(name: str, layout: Layout, telegram: Telegram) -> bool:
+    channel = layout.find_analog(name)
+    return channel is not None and is_connected(telegram.analog.get(channel.key))
+
+
 def enabled_by_default(spec: SensorSpec | BinarySpec, layout: Layout, telegram: Telegram | None) -> bool:
     """Return True if an entity should be enabled when it is first created.
 
@@ -365,8 +377,8 @@ def enabled_by_default(spec: SensorSpec | BinarySpec, layout: Layout, telegram: 
         return False
     if telegram is None:
         return not spec.presence
-    for name in spec.presence:
-        channel = layout.find_analog(name)
-        if channel is None or not is_connected(telegram.analog.get(channel.key)):
-            return False
+    if not all(_probe_connected(name, layout, telegram) for name in spec.presence):
+        return False
+    if isinstance(spec, BinarySpec) and spec.own_probe and not _probe_connected(spec.own_probe, layout, telegram):
+        return not any(_probe_connected(name, layout, telegram) for name in spec.other_probes)
     return True

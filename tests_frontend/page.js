@@ -95,7 +95,7 @@ const SCENARIOS = {
     buffer_temp_mid: 69.4, buffer_temp_bot: 66.9, buffer_fill: 100, dhw2_temp: 42.5, dhw3_temp: 47.4,
     pellet_silo: 4325, pellet_consumption_total: 7072, hc3_flow_temp: 44.8, hc3_flow_setpoint: 45,
     hc5_flow_temp: 33.6, hc5_flow_setpoint: 0, error_status: "off", buffer_pump: "off", dhw2_pump: "off",
-    dhw3_pump: "off", hk1_pump: "off", hc3_pump: "on", hc5_pump: "off", pellet_energy_total: 33946,
+    dhw3_pump: "off", hc3_pump: "on", hc5_pump: "off", pellet_energy_total: 33946,
   },
 };
 
@@ -401,6 +401,7 @@ async function checkTanks() {
   const one = mount("storage", plant("other_tank", "t1"), 400);
   const both = plant("nano4", "t2");
   const nano4 = ["system", "storage"].map((type) => mount(type, both, 400));
+  const circuits = mount("circuits", both, 400);
   const all = mount("system", plant("all_tanks", "t3"), 760);
   const refused = { ...plant("all_tanks", "t4"), callWS: () => Promise.reject(new Error("refused")) };
   const guessed = mount("storage", refused, 760);
@@ -409,6 +410,10 @@ async function checkTanks() {
   for (const card of nano4) {
     for (const text of ["Boiler 2", "42,5", "Boiler 3", "47,4"]) expect(textOf(card).includes(text), `"${text}" is missing: ${textOf(card)}`);
     expect(!textOf(card).includes("Boiler 1"), "tank 1 is shown but not installed");
+  }
+  for (const card of [nano4[0], circuits]) {
+    for (const text of ["Heizkreis 3", "Heizkreis 5"]) expect(textOf(card).includes(text), `"${text}" is missing: ${textOf(card)}`);
+    expect(!textOf(card).includes("Heizkreis 1"), "circuit 1 is shown but not installed");
   }
   expect(textOf(all).includes("+2 Warmwasser"), "tanks that are not drawn are not mentioned");
   expect(rootOf(guessed).querySelectorAll("section").length === 6, "tanks are not recognised by their names");
