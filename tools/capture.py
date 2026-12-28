@@ -129,7 +129,10 @@ def main() -> int:
     parser.add_argument("--lines", type=int, default=3, help="number of lines to record (default: 3)")
     parser.add_argument("--daqprj", help="file with a <DAQPRJ> definition, e.g. a DAQ file from the SD card")
     parser.add_argument("--all", action="store_true", help="print every channel, not only the summary")
-    return asyncio.run(_main(parser.parse_args()))
+    args = parser.parse_args()
+    if args.lines < 1:
+        parser.error("--lines must be at least 1")
+    return asyncio.run(_main(args))
 
 
 if __name__ == "__main__":
