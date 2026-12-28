@@ -74,10 +74,11 @@ entity, named as the boiler names it, for example `Tplat` or `ES Run`.
 
 ## Installation
 
-### HACS
+### Marketplace (Home Assistant 2026.11 and later) or HACS
 
-Hargassner Nano is in the HACS default list: in HACS search for *Hargassner Nano*,
-download it and restart Home Assistant. No custom repository is needed.
+1. Open **Settings → Marketplace**, or **HACS** on Home Assistant 2026.10 and older.
+2. Search for **Hargassner Nano** and install it.
+3. Restart Home Assistant.
 
 ### Manually
 
