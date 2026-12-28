@@ -78,11 +78,11 @@ benannt wie in der Heizung, zum Beispiel `Tplat` oder `ES Run`.
 
 ## Installation
 
-### HACS
+### Marketplace (Home Assistant 2026.11 und neuer) oder HACS
 
-Hargassner Nano ist in der HACS-Standardliste: in HACS nach *Hargassner Nano* suchen,
-herunterladen und Home Assistant neu starten. Ein benutzerdefiniertes Repository ist
-nicht nötig.
+1. **Einstellungen → Marketplace** öffnen, bei Home Assistant 2026.10 und älter **HACS**.
+2. Nach **Hargassner Nano** suchen und die Integration installieren.
+3. Home Assistant neu starten.
 
 ### Von Hand
 
