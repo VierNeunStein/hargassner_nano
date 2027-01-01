@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Damaged lines with absurdly long numbers, and definitions with an odd number of decimals, no
+  longer raise an unexpected error.
+
 ## 2.3.1 (2026-12-27)
 
 ### Fixed

@@ -26,7 +26,8 @@ MAX_UNNAMED_WORDS = 2
 _SECTION = r"<{0}\b[^>]*>(.*?)</{0}\s*>"
 _CHANNEL = re.compile(r"<CHANNEL\b([^>]*)>", re.IGNORECASE | re.DOTALL)
 _ATTRIBUTE = re.compile(r"([A-Za-z_][\w.-]*)\s*=\s*([\"'])(.*?)\2", re.DOTALL)
-_NUMBER = re.compile(r"-?\d+(?:\.(\d+))?")
+# ASCII digits only, and a length no boiler comes near but int() still accepts
+_NUMBER = re.compile(r"-?[0-9]{1,18}(?:\.([0-9]{1,18}))?")
 _HEX = re.compile(r"[0-9A-Fa-f]{1,16}")
 _DEGREES = re.compile(r"[^A-Za-z0-9\s%/]{1,2}C")
 _UMLAUT = re.compile(r"[äöüÄÖÜß]")
@@ -277,7 +278,7 @@ def parse_daqprj(text: str, *, key: str, title: str, digital_words: int | None =
         attributes = by_id[index]
         name = attributes.get("name", "") or f"Analog {index}"
         decimals: int | None = None
-        if attributes.get("dop", "").isdigit():
+        if re.fullmatch(r"[0-9]{1,2}", attributes.get("dop", "")):
             decimals = int(attributes["dop"])
         analog.append(
             AnalogChannel(

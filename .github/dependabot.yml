@@ -10,3 +10,6 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # Pinned on purpose, see requirements_test.txt: newer versions break the test fixtures.
+      - dependency-name: habluetooth
