@@ -92,6 +92,20 @@ class ParseTest(unittest.TestCase):
         with self.assertRaises(LayoutError):
             layout.decode(("7", "63.9"))
 
+    def test_absurd_numbers_do_not_raise(self) -> None:
+        layout = parse_daqprj(SMALL, key="small", title="Small")
+        for text in ("9" * 5000, "9" * 400 + ".5", "-" + "1" * 5000, "\u0661\u0662", "\u00b2"):
+            with self.subTest(text=text[:5]):
+                line = (text, "63.9", "13.31", "1", "8")
+                self.assertIsNone(layout.decode(line).analog["zk"])
+                self.assertEqual(len(layout.check(line)), 1)
+
+    def test_odd_number_of_decimals_is_ignored(self) -> None:
+        for dop in ("\u00b2", "\u0662", "9" * 5000, "x", ""):
+            with self.subTest(dop=dop[:5]):
+                text = f"<ANALOG><CHANNEL id='0' name='A' dop='{dop}'/></ANALOG>"
+                self.assertIsNone(parse_daqprj(text, key="x", title="x").analog[0].decimals)
+
     def test_check_reports_format_violations(self) -> None:
         layout = parse_daqprj(SMALL, key="small", title="Small")
         self.assertEqual(layout.check(("7", "63.9", "13.31", "1", "8")), [])
