@@ -2,4 +2,4 @@
 # The plugin pins the matching Home Assistant version; Dependabot keeps it current.
 pytest-homeassistant-custom-component==0.13.375
 # Home Assistant pins 7.1.2, but pip does not see that pin. The plugin fails with newer major versions.
-habluetooth<8
+habluetooth<11
