@@ -6,7 +6,13 @@ import json
 import re
 import unittest
 
-from custom_components.hargassner_nano.model import BINARY_SENSORS, BOILER_STATES, PELLET_ENERGY_KEY, SENSORS
+from custom_components.hargassner_nano.model import (
+    BINARY_SENSORS,
+    BOILER_STATES,
+    ECO_BOILER_STATES,
+    PELLET_ENERGY_KEY,
+    SENSORS,
+)
 
 from . import COMPONENT_DIR, ROOT
 
@@ -70,7 +76,7 @@ class TranslationTest(unittest.TestCase):
 
     def test_every_boiler_state_is_translated(self) -> None:
         states = {key.rsplit(".", 1)[1] for key in self.en if key.startswith("entity.sensor.state.state.")}
-        self.assertEqual(states, set(BOILER_STATES.values()))
+        self.assertEqual(states, {*BOILER_STATES.values(), *ECO_BOILER_STATES.values()})
 
     def test_config_flow_texts_exist(self) -> None:
         source = (COMPONENT_DIR / "config_flow.py").read_text(encoding="utf-8")
@@ -174,7 +180,7 @@ class DashboardTest(unittest.TestCase):
 
     def test_every_boiler_state_is_drawn(self) -> None:
         phases = re.findall(r"^  (\w+): \{ fire:", self._block("const PHASES = {"), re.MULTILINE)
-        self.assertEqual(sorted(phases), sorted(BOILER_STATES.values()))
+        self.assertEqual(sorted(phases), sorted({*BOILER_STATES.values(), *ECO_BOILER_STATES.values()}))
 
     def test_the_cards_only_read_entities_that_exist(self) -> None:
         keys = {spec.key for spec in (*SENSORS, *BINARY_SENSORS)} | {PELLET_ENERGY_KEY}

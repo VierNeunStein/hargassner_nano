@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Built-in layout for the Eco-HK with V30.0HAR.e1 (144 values), detected during setup
+  ([issue #7](https://github.com/VierNeunStein/hargassner_nano/issues/7)). Thanks to Mickl312
+  for the data.
+- Boiler states of the Eco-HK and Eco-PK, which number them differently from the Nano: 5 is
+  full firing there, not ignition. New states are ignition test, burning out, safety
+  temperature limiter, manual mode and emergency log wood mode. This also applies to a pasted
+  `DAQPRJ` block of such a boiler.
+- The buffer charge level is also found if the boiler calls it `Pufferfüllgrad`.
+
 ## 2.3.2 (2027-01-01)
 
 ### Fixed

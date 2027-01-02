@@ -1,7 +1,7 @@
 # Hargassner Nano for Home Assistant
 
 Local, read-only integration for Hargassner pellet boilers with touch control
-(Nano.2, Nano.4, Nano-PK, Classic, HSV and relatives). It reads the data stream the boiler
+(Nano.2, Nano.4, Nano-PK, Classic, HSV, Eco-HK and relatives). It reads the data stream the boiler
 provides on its network port. No cloud, no account and no extra hardware are needed.
 
 [Deutsche Anleitung](README.de.md)
@@ -14,7 +14,7 @@ pictures show invented values.
 - Set up in the user interface. The integration detects the data format of your
   firmware and shows you a few decoded values to compare with the boiler's display
   before anything is created.
-- 16 firmware layouts are built in. For any other firmware you paste the description
+- 17 firmware layouts are built in. For any other firmware you paste the description
   the boiler writes itself (see [My firmware is not listed](#my-firmware-is-not-listed)).
   If the boiler sends a few values more than it describes, their places are detected.
 - If the boiler ever sends a format the integration does not expect (for example after
@@ -161,6 +161,7 @@ version is shown on the touch display.
 |---|---|---|
 | Nano.2 | 124 | Checked against the display of the author's Nano.2 |
 | Nano.4, V14.1HAR.q | 177 | Description and data line of a Nano.4 25, see [issue #4](https://github.com/VierNeunStein/hargassner_nano/issues/4) |
+| Eco-HK, V30.0HAR.e1 | 144 | Description and data lines of an Eco-HK 50.4, see [issue #7](https://github.com/VierNeunStein/hargassner_nano/issues/7) |
 | Nano.2, V14.1HAR.q1 | 120 | From a manufacturer log file |
 | Nano-PK Plus, V14.1HAR.q | 121 | Community |
 | Nano.2 / Nano-PK, V14.1HAR.q1, variant with 9 status words | 121 | Community |

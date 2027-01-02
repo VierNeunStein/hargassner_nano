@@ -196,6 +196,12 @@ const PHASES = {
   waiting_ash_removal: { fire: "embers", stage: "embers" },
   ash_removal: { fire: "ash", stage: "clean" },
   cleaning: { fire: "brush", stage: "clean" },
+  // Only the Eco-HK and Eco-PK have these.
+  ignition_test: { fire: "glow", stage: "ignite" },
+  burnout: { fire: "embers", stage: "embers" },
+  safety_limiter: { fire: "none" },
+  manual: { fire: "none" },
+  log_wood: { fire: "small", stage: "heat", smoke: true },
 };
 const STAGES = ["start", "ignite", "heat", "embers", "clean"];
 const CIRCUITS = ["A", "1", "2", "3", "4", "5", "6", "B"];

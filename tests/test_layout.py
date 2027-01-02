@@ -16,7 +16,7 @@ from custom_components.hargassner_nano.layout import (
 )
 from custom_components.hargassner_nano.layout_data import BUILTIN_LAYOUTS
 
-from .telegrams import NANO2_LINES, NANO4_LINE
+from .telegrams import ECO_HK_LINE, NANO2_LINES, NANO4_LINE
 
 SMALL = """
 <DAQPRJ><ANALOG>
@@ -34,6 +34,7 @@ SMALL = """
 VALUE_COUNTS = {
     "nano2_124": 124,
     "nano4_v14_1_q": 177,
+    "eco_hk_v30_0_e1": 144,
     "nano2_v14_1_q1": 120,
     "nano_pk_plus_v14_1_q": 121,
     "pk_v14_1_q1_tra_first": 121,
@@ -196,7 +197,10 @@ class BuiltinLayoutTest(unittest.TestCase):
         without_fault_number = set()
         for key, layout in builtin_layouts().items():
             with self.subTest(layout=key):
-                for name in ("ZK", "TK", "TRG", "Taus", "Verbrauchszähler", "TVL_1", "TB1"):
+                names = ["ZK", "TK", "TRG", "Taus"]
+                # The Eco-HK does not count its fuel. Its block only lists the installed circuits.
+                names += ["TVL_A", "TBA"] if key == "eco_hk_v30_0_e1" else ["Verbrauchszähler", "TVL_1", "TB1"]
+                for name in names:
                     self.assertIsNotNone(layout.find_analog(name), name)
                 self.assertIsNotNone(layout.find_digital("Störung"))
                 self.assertIsNotNone(layout.find_digital("HKP1"))
@@ -250,6 +254,24 @@ class DetectionTest(unittest.TestCase):
             self.assertEqual(telegram.analog[layout.find_analog(name).key], value, name)
         pumps = {name: telegram.digital[layout.find_digital(name).key] for name in ("HKP1", "HKP2", "HKP3", "Störung")}
         self.assertEqual(pumps, {"HKP1": False, "HKP2": False, "HKP3": True, "Störung": False})
+
+    def test_recorded_line_is_detected_as_eco_hk(self) -> None:
+        line = values(ECO_HK_LINE)
+        layout = detect_layout(line)
+        self.assertIsNotNone(layout)
+        self.assertEqual(layout.key, "eco_hk_v30_0_e1")
+        telegram = layout.decode(line)
+        expected = {
+            "ZK": 5, "TK": 71.3, "TKsoll": 78, "Leistung": 83, "TPo": 68.7, "TPm": 46.4, "TPu": 39.1,
+            "Pufferfüllgrad": 61, "Störungs Nr": 0, "Max Anf ZenPuf": 38, "Taus": 1.4, "TA Gem.": 2.5,
+            "Effizienz": 97.2, "TVL_A": 32.9, "TVLs_A": 32, "TVL_B": -20.0, "TBA": 120.0, "FWS1 Auslaufsoll": 42,
+            "FWS1 Durchfluss": 2.8, "FWS1 ZP": 1, "FWS1 Tagesm.": 7.9, "FWS1 Gesamtm.": 69760,
+        }  # fmt: skip
+        for name, value in expected.items():
+            self.assertEqual(telegram.analog[layout.find_analog(name).key], value, name)
+        names = ("HKPA", "HKPB", "ES Run", "Z Heiz.", "Störung")
+        bits = {name: telegram.digital[layout.find_digital(name).key] for name in names}
+        self.assertEqual(bits, {"HKPA": True, "HKPB": False, "ES Run": True, "Z Heiz.": False, "Störung": False})
 
     def test_unknown_length_is_not_detected(self) -> None:
         self.assertIsNone(detect_layout(("1", "2", "3")))

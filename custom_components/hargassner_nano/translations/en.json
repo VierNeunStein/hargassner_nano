@@ -89,7 +89,12 @@
           "ember_preservation": "Ember preservation",
           "waiting_ash_removal": "Waiting for ash removal",
           "ash_removal": "Ash removal",
-          "cleaning": "Cleaning"
+          "cleaning": "Cleaning",
+          "ignition_test": "Ignition test",
+          "burnout": "Burning out",
+          "safety_limiter": "Safety limiter tripped",
+          "manual": "Manual mode",
+          "log_wood": "Emergency log wood mode"
         },
         "state_attributes": {
           "code": {
