@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.4.1 (2027-01-02)
+
+### Fixed
+
+- A Nano.2 that sends the target temperatures of the heating circuits, hot water tanks and
+  buffer with a decimal (`45.0` instead of `45`) is detected during setup again. Existing
+  entries were not affected.
+
 ## 2.4.0 (2027-01-02)
 
 ### Added

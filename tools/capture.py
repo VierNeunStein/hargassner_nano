@@ -111,8 +111,10 @@ async def _main(args: argparse.Namespace) -> int:
         print("No built-in layout has this number of values.")
         print("Please read the README section about unsupported firmware and open an issue with this output.")
         return 2
+    # As in matching_layouts: setpoints with a decimal only count as fitting if nothing else fits.
+    loose = all(any(layout.check(line) for line in lines) for layout, _ in matches)
     for layout, _ in matches:
-        problems = [problem for line in lines for problem in layout.check(line)]
+        problems = [problem for line in lines for problem in layout.check(line, decimal_setpoints=loose)]
         verdict = "fits" if not problems else f"does NOT fit ({len(problems)} format problems)"
         print(f"{layout.key}: {layout.title} - {verdict}")
         for problem in problems[:5]:
