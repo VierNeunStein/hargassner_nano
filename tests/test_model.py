@@ -127,6 +127,20 @@ class ValueTest(unittest.TestCase):
             spec = next(item.spec for item in resolve_sensors(layout) if item.spec.key == "state")
             self.assertIs(spec.states, ECO_BOILER_STATES if key == "eco_hk_v30_0_e1" else BOILER_STATES, key)
 
+    def test_combustion_chamber_without_probe(self) -> None:
+        layout = builtin_layouts()["eco_hk_v30_0_e1"]
+        data = layout.decode(ECO_HK_LINE.split()[1:])
+        sensor = next(item for item in resolve_sensors(layout) if item.spec.key == "combustion_temp")
+        self.assertEqual(data.analog[sensor.channel.key], 1000)
+        self.assertIsNone(sensor_value(sensor.spec, sensor.channel, data))
+        self.assertFalse(enabled_by_default(sensor.spec, layout, data))
+        self.assertTrue(enabled_by_default(sensor.spec, layout, None))
+        # The values that mean "no probe" elsewhere are real ones in the combustion chamber.
+        for value in (102.6, 120.0, 140.0, 999.0):
+            reading = telegram(BRT=str(value))
+            self.assertEqual(self.read(BRT=str(value))["combustion_temp"], value)
+            self.assertTrue(enabled_by_default(sensor.spec, nano2(), reading), value)
+
     def test_outside_temperature_of_minus_20_is_a_real_value(self) -> None:
         self.assertEqual(self.read(Taus="-20.0")["outdoor_temp"], -20.0)
 
