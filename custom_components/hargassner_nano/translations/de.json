@@ -89,7 +89,12 @@
           "ember_preservation": "Gluterhaltung",
           "waiting_ash_removal": "Warten auf Entaschung",
           "ash_removal": "Entaschung",
-          "cleaning": "Putzen"
+          "cleaning": "Putzen",
+          "ignition_test": "Zündprobe",
+          "burnout": "Ausbrand",
+          "safety_limiter": "STB ausgelöst",
+          "manual": "Handbetrieb",
+          "log_wood": "Stückholz-Notbetrieb"
         },
         "state_attributes": {
           "code": {

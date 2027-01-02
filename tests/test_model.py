@@ -8,6 +8,7 @@ from custom_components.hargassner_nano.layout import builtin_layouts, parse_daqp
 from custom_components.hargassner_nano.model import (
     BINARY_SENSORS,
     BOILER_STATES,
+    ECO_BOILER_STATES,
     SENSORS,
     binary_value,
     enabled_by_default,
@@ -21,7 +22,7 @@ from custom_components.hargassner_nano.model import (
 )
 from custom_components.hargassner_nano.texts import ERROR_TEXTS, error_text, preview_lines, state_text
 
-from .telegrams import NANO2_LINES, NANO4_LINE
+from .telegrams import ECO_HK_LINE, NANO2_LINES, NANO4_LINE
 
 # Entity keys of version 1.1.0. They are part of the unique ids and must never change.
 V1_SENSORS = {
@@ -55,9 +56,13 @@ class SpecTest(unittest.TestCase):
         self.assertLessEqual(V1_BINARY_SENSORS, {item.spec.key for item in resolve_binary_sensors(nano2())})
 
     def test_every_layout_yields_the_main_entities(self) -> None:
-        main = {"state", "boiler_temp", "flue_temp", "outdoor_temp", "flow_temp", "dhw_temp"}
-        main.add("pellet_consumption_total")
         for key, layout in builtin_layouts().items():
+            main = {"state", "boiler_temp", "flue_temp", "outdoor_temp"}
+            # The Eco-HK does not count its fuel and has the circuits and tanks A and B only.
+            if key == "eco_hk_v30_0_e1":
+                main |= {"buffer_fill", "hca_flow_temp", "dhwa_temp"}
+            else:
+                main |= {"flow_temp", "dhw_temp", "pellet_consumption_total"}
             with self.subTest(layout=key):
                 self.assertLessEqual(main, {item.spec.key for item in resolve_sensors(layout)})
                 binary = {item.spec.key for item in resolve_binary_sensors(layout)}
@@ -97,6 +102,30 @@ class ValueTest(unittest.TestCase):
         self.assertIsNone(self.read(ZK="0")["state"])
         self.assertIsNone(self.read(ZK="11")["state"])
         self.assertIsNone(self.read(ZK="x")["state"])
+
+    def test_eco_hk(self) -> None:
+        layout = builtin_layouts()["eco_hk_v30_0_e1"]
+        line = ECO_HK_LINE.split()[1:]
+        data = layout.decode(line)
+        sensors = {item.spec.key: item for item in resolve_sensors(layout)}
+        pumps = {item.spec.key: item for item in resolve_binary_sensors(layout)}
+        expected = {"state": "full_firing", "buffer_fill": 61, "hca_flow_temp": 32.9, "hcb_flow_temp": None}
+        for key, value in expected.items():
+            self.assertEqual(sensor_value(sensors[key].spec, sensors[key].channel, data), value, key)
+        for key, enabled in (("hca_pump", True), ("hcb_pump", False), ("hk1_pump", False), ("dhwa_pump", False)):
+            self.assertIs(enabled_by_default(pumps[key].spec, layout, data), enabled, key)
+        self.assertIs(binary_value(pumps["hca_pump"], layout, data), True)
+        self.assertIs(binary_value(pumps["error_status"], layout, data), False)
+        state = sensors["state"]
+        for number in range(14):
+            telegram_ = layout.decode([str(number), *line[1:]])
+            self.assertEqual(sensor_value(state.spec, state.channel, telegram_), ECO_BOILER_STATES.get(number))
+        self.assertIn("Betriebszustand: Leistungsbrand", preview_lines(layout, data, "de"))
+
+    def test_only_the_eco_hk_has_the_eco_states(self) -> None:
+        for key, layout in builtin_layouts().items():
+            spec = next(item.spec for item in resolve_sensors(layout) if item.spec.key == "state")
+            self.assertIs(spec.states, ECO_BOILER_STATES if key == "eco_hk_v30_0_e1" else BOILER_STATES, key)
 
     def test_outside_temperature_of_minus_20_is_a_real_value(self) -> None:
         self.assertEqual(self.read(Taus="-20.0")["outdoor_temp"], -20.0)
@@ -207,7 +236,7 @@ class TextTest(unittest.TestCase):
         self.assertTrue(all(len(texts) == 2 and all(texts) for texts in ERROR_TEXTS.values()))
 
     def test_every_state_has_a_name(self) -> None:
-        for state in BOILER_STATES.values():
+        for state in (*BOILER_STATES.values(), *ECO_BOILER_STATES.values()):
             self.assertTrue(state_text(state, "de"))
             self.assertTrue(state_text(state, "en"))
 

@@ -8,7 +8,8 @@ Entity keys are part of the unique ids. Never rename a key.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from .layout import AnalogChannel, DigitalChannel, Layout, Telegram
@@ -30,6 +31,22 @@ BOILER_STATES: dict[int, str] = {
     10: "ash_removal",
     12: "cleaning",
 }
+# The Eco-HK and Eco-PK number their states differently. Source: table "Kesselzustand" of
+# Hargassner's Modbus manual; 5 was confirmed by the boiler of issue #7.
+ECO_BOILER_STATES: dict[int, str] = {
+    1: "off",
+    3: "ignition_test",
+    4: "ignition",
+    5: "full_firing",
+    6: "ember_preservation",
+    7: "burnout",
+    9: "ash_removal",
+    10: "safety_limiter",
+    11: "manual",
+    12: "log_wood",
+}
+# Only the Eco boilers have a separate ash grate, so this channel tells them apart.
+ECO_CHANNEL = "AschRostPos"
 
 ERROR_CHANNELS = ("Störungs Nr",)
 CONSUMPTION_CHANNELS = ("Verbrauchszähler",)
@@ -77,6 +94,8 @@ class SensorSpec:
     # Number of the heating circuit or hot water tank, for the entity name.
     circuit: str | None = None
     diagnostic: bool = False
+    # For ``Kind.STATE``: number of the boiler -> state.
+    states: Mapping[int, str] = field(default_factory=lambda: BOILER_STATES, hash=False)
 
     @property
     def name_key(self) -> str:
@@ -197,7 +216,7 @@ SENSORS: tuple[SensorSpec, ...] = (
     SensorSpec("buffer_temp_top", Kind.TEMPERATURE, ("TPo",), check_connected=True, presence=("TPo",)),
     SensorSpec("buffer_temp_mid", Kind.TEMPERATURE, ("TPm",), check_connected=True, presence=("TPm",)),
     SensorSpec("buffer_temp_bot", Kind.TEMPERATURE, ("TPu",), check_connected=True, presence=("TPu",)),
-    SensorSpec("buffer_fill", Kind.PERCENT, ("Puff Füllgrad",), presence=("TPo",)),
+    SensorSpec("buffer_fill", Kind.PERCENT, ("Puff Füllgrad", "Pufferfüllgrad"), presence=("TPo",)),
     SensorSpec("buffer_setpoint", Kind.TEMPERATURE, ("Puffer_soll oben", "Puffer_soll"), enabled=False),
     # Domestic hot water
     *(_tank_sensor(tank) for tank in TANKS),
@@ -255,6 +274,8 @@ def resolve_sensors(layout: Layout) -> list[ResolvedSensor]:
     resolved: list[ResolvedSensor] = []
     for spec in SENSORS:
         if (channel := layout.find_analog(*spec.channels)) is not None:
+            if spec.kind is Kind.STATE and layout.find_analog(ECO_CHANNEL) is not None:
+                spec = replace(spec, states=ECO_BOILER_STATES)
             resolved.append(ResolvedSensor(spec, channel))
     return resolved
 
@@ -332,7 +353,7 @@ def sensor_value(spec: SensorSpec, channel: AnalogChannel, telegram: Telegram) -
     if value is None:
         return None
     if spec.kind is Kind.STATE:
-        return BOILER_STATES.get(int(value))
+        return spec.states.get(int(value))
     if spec.kind in (Kind.ERROR, Kind.WEIGHT, Kind.WEIGHT_TOTAL):
         return int(value)
     if spec.check_connected and not is_connected(value):

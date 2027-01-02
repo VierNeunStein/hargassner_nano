@@ -106,6 +106,11 @@ _STATE_NAMES: dict[str, tuple[str, str]] = {
     "waiting_ash_removal": ("Warten auf Entaschung", "Waiting for ash removal"),
     "ash_removal": ("Entaschung", "Ash removal"),
     "cleaning": ("Putzen", "Cleaning"),
+    "ignition_test": ("Zündprobe", "Ignition test"),
+    "burnout": ("Ausbrand", "Burning out"),
+    "safety_limiter": ("STB ausgelöst", "Safety limiter tripped"),
+    "manual": ("Handbetrieb", "Manual mode"),
+    "log_wood": ("Stückholz-Notbetrieb", "Emergency log wood mode"),
 }
 
 # Sensors shown when the user is asked whether the values look right: key -> (German, English).

@@ -6,7 +6,9 @@
         "state": {
           "off": "mdi:fire-off",
           "ash_removal": "mdi:delete-sweep",
-          "cleaning": "mdi:broom"
+          "cleaning": "mdi:broom",
+          "safety_limiter": "mdi:thermometer-alert",
+          "manual": "mdi:hand-back-right"
         }
       },
       "error": {

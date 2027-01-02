@@ -1,7 +1,7 @@
 # Hargassner Nano für Home Assistant
 
 Lokale, rein lesende Integration für Hargassner-Pelletheizungen mit Touch-Steuerung
-(Nano.2, Nano.4, Nano-PK, Classic, HSV und Verwandte). Sie liest den Datenstrom, den die
+(Nano.2, Nano.4, Nano-PK, Classic, HSV, Eco-HK und Verwandte). Sie liest den Datenstrom, den die
 Heizung an ihrem Netzwerkanschluss ausgibt. Cloud, Benutzerkonto und zusätzliche
 Hardware sind nicht nötig.
 
@@ -15,7 +15,7 @@ Die Integration bringt ein eigenes animiertes Dashboard mit, siehe
 - Einrichtung in der Oberfläche. Die Integration erkennt das Datenformat deiner
   Firmware und zeigt dir einige entschlüsselte Werte zum Vergleich mit dem Display der
   Heizung, bevor etwas angelegt wird.
-- 16 Firmware-Formate sind eingebaut. Für jede andere Firmware fügst du die
+- 17 Firmware-Formate sind eingebaut. Für jede andere Firmware fügst du die
   Beschreibung ein, die die Heizung selbst schreibt (siehe
   [Meine Firmware ist nicht dabei](#meine-firmware-ist-nicht-dabei)). Sendet die Heizung
   ein paar Werte mehr, als sie beschreibt, werden deren Stellen erkannt.
@@ -167,6 +167,7 @@ Firmware-Version steht am Touch-Display.
 |---|---|---|
 | Nano.2 | 124 | Mit dem Display der Nano.2 des Autors abgeglichen |
 | Nano.4, V14.1HAR.q | 177 | Beschreibung und Datenzeile einer Nano.4 25, siehe [Issue #4](https://github.com/VierNeunStein/hargassner_nano/issues/4) |
+| Eco-HK, V30.0HAR.e1 | 144 | Beschreibung und Datenzeilen einer Eco-HK 50.4, siehe [Issue #7](https://github.com/VierNeunStein/hargassner_nano/issues/7) |
 | Nano.2, V14.1HAR.q1 | 120 | Aus einer Aufzeichnung des Herstellers |
 | Nano-PK Plus, V14.1HAR.q | 121 | Community |
 | Nano.2 / Nano-PK, V14.1HAR.q1, Variante mit 9 Statusworten | 121 | Community |

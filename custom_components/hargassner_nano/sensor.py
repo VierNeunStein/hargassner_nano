@@ -24,7 +24,6 @@ from homeassistant.core import callback
 from .const import CONF_PELLET_ENERGY, CONF_RAW_CHANNELS, DEFAULT_PELLET_ENERGY
 from .entity import HargassnerEntity
 from .model import (
-    BOILER_STATES,
     CONSUMPTION_CHANNELS,
     PELLET_ENERGY_KEY,
     RAW_PREFIX,
@@ -109,7 +108,7 @@ class HargassnerSensor(HargassnerEntity, SensorEntity):
 
         if spec.kind is Kind.STATE:
             self._attr_device_class = SensorDeviceClass.ENUM
-            self._attr_options = list(BOILER_STATES.values())
+            self._attr_options = list(spec.states.values())
         elif spec.kind is Kind.TEMPERATURE:
             self._attr_device_class = SensorDeviceClass.TEMPERATURE
             self._attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
