@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The combustion chamber temperature no longer shows a constant 1000 °C if the boiler has no such
+  probe, like the Eco-HK ([issue #7](https://github.com/VierNeunStein/hargassner_nano/issues/7)).
+  The entity is created disabled; an existing one becomes *unknown* and can be disabled.
+
 ## 2.4.1 (2027-01-02)
 
 ### Fixed

@@ -16,6 +16,8 @@ from .layout import AnalogChannel, DigitalChannel, Layout, Telegram
 
 # Values the boiler reports for a temperature probe that is not installed.
 NOT_CONNECTED = (-20.0, 120.0, 140.0)
+# The combustion chamber reaches those temperatures. Without its probe the boiler reports this.
+NO_COMBUSTION_PROBE = 1000.0
 
 # Value of the channel "ZK" -> state of the boiler.
 BOILER_STATES: dict[int, str] = {
@@ -89,6 +91,8 @@ class SensorSpec:
     enabled: bool = True
     # Report the "probe not installed" values as unknown.
     check_connected: bool = False
+    # Value the boiler reports instead if this one probe is not installed.
+    placeholder: float | None = None
     # Probes that must be installed for the entity to be enabled by default.
     presence: tuple[str, ...] = ()
     # Number of the heating circuit or hot water tank, for the entity name.
@@ -208,7 +212,7 @@ SENSORS: tuple[SensorSpec, ...] = (
     SensorSpec("boiler_setpoint", Kind.TEMPERATURE, ("TKsoll",)),
     SensorSpec("return_temp", Kind.TEMPERATURE, ("TRL",)),
     SensorSpec("flue_temp", Kind.TEMPERATURE, ("TRG",)),
-    SensorSpec("combustion_temp", Kind.TEMPERATURE, ("BRT",)),
+    SensorSpec("combustion_temp", Kind.TEMPERATURE, ("BRT",), placeholder=NO_COMBUSTION_PROBE),
     # Outside
     SensorSpec("outdoor_temp", Kind.TEMPERATURE, ("Taus",)),
     SensorSpec("outdoor_temp_avg", Kind.TEMPERATURE, ("TA Gem.",), enabled=False),
@@ -358,6 +362,8 @@ def sensor_value(spec: SensorSpec, channel: AnalogChannel, telegram: Telegram) -
         return int(value)
     if spec.check_connected and not is_connected(value):
         return None
+    if spec.placeholder is not None and value == spec.placeholder:
+        return None
     return value
 
 
@@ -400,6 +406,9 @@ def enabled_by_default(spec: SensorSpec | BinarySpec, layout: Layout, telegram: 
         return not spec.presence
     if not all(_probe_connected(name, layout, telegram) for name in spec.presence):
         return False
+    if isinstance(spec, SensorSpec) and spec.placeholder is not None:
+        channel = layout.find_analog(*spec.channels)
+        return channel is None or telegram.analog.get(channel.key) != spec.placeholder
     if isinstance(spec, BinarySpec) and spec.own_probe and not _probe_connected(spec.own_probe, layout, telegram):
         return not any(_probe_connected(name, layout, telegram) for name in spec.other_probes)
     return True
