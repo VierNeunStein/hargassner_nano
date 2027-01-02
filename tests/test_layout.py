@@ -16,7 +16,7 @@ from custom_components.hargassner_nano.layout import (
 )
 from custom_components.hargassner_nano.layout_data import BUILTIN_LAYOUTS
 
-from .telegrams import ECO_HK_LINE, NANO2_LINES, NANO4_LINE
+from .telegrams import ECO_HK_LINE, NANO2_DECIMAL_LINE, NANO2_LINES, NANO4_LINE
 
 SMALL = """
 <DAQPRJ><ANALOG>
@@ -238,6 +238,32 @@ class DetectionTest(unittest.TestCase):
             self.assertIsNotNone(layout)
             self.assertEqual(layout.key, "nano2_124")
             self.assertEqual(layout.check(values(line)), [])
+
+    def test_setpoints_with_a_decimal(self) -> None:
+        line = values(NANO2_DECIMAL_LINE)
+        layout = detect_layout(line)
+        self.assertIsNotNone(layout)
+        self.assertEqual(layout.key, "nano2_124")
+        self.assertEqual(len(layout.check(line)), 8)
+        self.assertEqual(layout.decode(line).analog["tvls_1"], 45.0)
+        # Only the setpoints, and only one decimal.
+        for name, text in (("HKZustand_1", "1.0"), ("Lagerstand", "4266.0"), ("TVLs_1", "45.00"), ("TVLs_1", "x")):
+            changed = list(line)
+            changed[layout.find_analog(name).index] = text
+            self.assertIsNone(detect_layout(changed), (name, text))
+
+    def test_setpoints_with_a_decimal_never_lead_to_a_wrong_layout(self) -> None:
+        for key, layout in builtin_layouts().items():
+            for setpoint in ("45", "45.0"):
+                line = []
+                for channel in layout.analog:
+                    is_setpoint = channel.key.startswith(("tvls_", "tbs_")) or channel.key == "max_anf_zenpuf"
+                    text = {0: "12", 2: "1.25", 3: "0.125"}.get(channel.decimals, "20.5")
+                    line.append(setpoint if is_setpoint and channel.decimals == 0 else text)
+                line += ["0"] * layout.digital_words
+                found = detect_layout(line)
+                with self.subTest(layout=key, setpoint=setpoint):
+                    self.assertIn(None if found is None else found.key, (None, key))
 
     def test_recorded_line_is_detected_as_nano4(self) -> None:
         line = values(NANO4_LINE)

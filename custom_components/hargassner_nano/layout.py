@@ -34,6 +34,8 @@ _UMLAUT = re.compile(r"[äöüÄÖÜß]")
 _TRANSLITERATE = str.maketrans({"ä": "a", "ö": "o", "ü": "u", "ß": "ss"})
 # Wrong character sets a DAQ file is opened with: (shown as, really written as)
 _CHARACTER_SETS = (("cp1252", "utf-8"), ("mac_roman", "cp1252"), ("cp850", "cp1252"), ("cp437", "cp1252"))
+# Setpoints that are declared with dop="0" but that a Nano.2 also sent with one decimal (2027-01).
+_SETPOINT = re.compile(r"tvls_[a-z0-9]|tbs_[a-z0-9]|max_anf_zenpuf")
 _PLACEHOLDER_PREFIXES = ("dummy", "reserved", "unused")
 
 
@@ -172,12 +174,14 @@ class Layout:
 
         return Telegram(values=tuple(values), analog=analog, digital=digital)
 
-    def check(self, values: tuple[str, ...] | list[str]) -> list[str]:
+    def check(self, values: tuple[str, ...] | list[str], *, decimal_setpoints: bool = False) -> list[str]:
         """Return the reasons why a line does not look like this layout (empty = fits).
 
         The boiler prints channels declared with ``dop="0"`` without a decimal point and
         channels with ``dop="2"`` with exactly two decimals. A line that breaks these
         rules was produced by a different firmware layout.
+
+        ``decimal_setpoints`` also accepts one decimal for the setpoints in ``_SETPOINT``.
         """
         if len(values) != self.value_count:
             return [f"{len(values)} values instead of {self.value_count}"]
@@ -188,7 +192,11 @@ class Layout:
             match = _NUMBER.fullmatch(text)
             if match is None:
                 problems.append(f"{channel.name} (value {channel.index + 1}): '{text}' is not a number")
-            elif channel.decimals is not None and len(match.group(1) or "") != channel.decimals:
+                continue
+            decimals = len(match.group(1) or "")
+            if decimal_setpoints and channel.decimals == 0 and decimals == 1 and _SETPOINT.fullmatch(channel.key):
+                continue
+            if channel.decimals is not None and decimals != channel.decimals:
                 problems.append(
                     f"{channel.name} (value {channel.index + 1}): '{text}' does not have {channel.decimals} decimals"
                 )
@@ -375,10 +383,13 @@ def matching_layouts(values: tuple[str, ...] | list[str]) -> list[tuple[Layout, 
     """Return the built-in layouts with the line's value count, best match first.
 
     Each layout comes with the list of formatting problems found by ``Layout.check``.
+    Setpoints with a decimal are only accepted if no layout fits without that: they help to
+    tell layouts of the same length apart.
     """
-    matches = [
-        (layout, layout.check(values)) for layout in builtin_layouts().values() if layout.value_count == len(values)
-    ]
+    layouts = [layout for layout in builtin_layouts().values() if layout.value_count == len(values)]
+    matches = [(layout, layout.check(values)) for layout in layouts]
+    if all(problems for _, problems in matches):
+        matches = [(layout, layout.check(values, decimal_setpoints=True)) for layout in layouts]
     matches.sort(key=lambda match: len(match[1]))
     return matches
 
